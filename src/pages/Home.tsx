@@ -158,9 +158,9 @@ const Home: React.FC = () => {
             />
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mt-12">
-              {features.map((feature) => (
+              {features.map((feature, index) => (
                 <div
-                  key={feature.title}
+                  key={`${feature.title}-${index}`}
                   className="bg-white p-6 rounded-lg shadow-md hover:shadow-lg transition-shadow duration-300 text-center"
                 >
                   <div className="bg-primary inline-flex items-center justify-center w-16 h-16 rounded-full mb-4 mx-auto">

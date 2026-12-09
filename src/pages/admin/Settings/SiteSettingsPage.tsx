@@ -246,7 +246,7 @@ const SiteSettingsPage: React.FC = () => {
       title: 'Hapus Keunggulan',
       message: 'Hapus keunggulan ini?',
       onConfirm: () => {
-        setFeatures(features.filter((_, i) => i !== index));
+        setFeatures((prev) => prev.filter((_, i) => i !== index));
       },
     });
   };

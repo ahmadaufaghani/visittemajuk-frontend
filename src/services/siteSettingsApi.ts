@@ -32,6 +32,11 @@ function flattenForMultipart(input: Record<string, unknown>): FormData {
     }
 
     if (Array.isArray(value)) {
+      if (value.length === 0) {
+        formData.append(dottedToBracket(path.join('.')), '');
+        return;
+      }
+
       value.forEach((item, index) => {
         walk(item, [...path, String(index)]);
       });
