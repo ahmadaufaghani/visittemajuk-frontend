@@ -110,9 +110,9 @@ const DestinationForm: React.FC = () => {
           location: destination.location,
           locationMap: destination.locationMap ?? '',
           openHours: destination.openHours,
-          facilities: destination.facilities,
-          activities: destination.activities,
-          tips: destination.tips,
+          facilities: destination.facilities.length > 0 ? destination.facilities : [''],
+          activities: destination.activities.length > 0 ? destination.activities : [''],
+          tips: destination.tips.length > 0 ? destination.tips : [''],
           image: null,
         });
         setImagePreview(storageUrl(destination.image));
