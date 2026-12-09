@@ -5,9 +5,14 @@ import type {
   FooterSocialPayload,
 } from '../types/footerSocial';
 
-export async function listFooterSocials(token?: string): Promise<FooterSocialListResult> {
-  const endpoint = token ? '/admin/footer/socials' : '/footer/socials';
-  const response = await apiRequest<FooterSocial[]>(endpoint, token ? { token } : undefined);
+export async function getFooterSocials(): Promise<FooterSocialListResult> {
+  const response = await apiRequest<FooterSocial[]>('/footer/socials');
+
+  return { socials: response.data ?? [] };
+}
+
+export async function getAdminFooterSocials(token: string): Promise<FooterSocialListResult> {
+  const response = await apiRequest<FooterSocial[]>('/admin/footer/socials', { token });
 
   return { socials: response.data ?? [] };
 }

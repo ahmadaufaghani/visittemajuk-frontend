@@ -1,6 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
-import { listFooterSocials } from '../services/footerSocialsApi';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getAdminFooterSocials, getFooterSocials } from '../services/footerSocialsApi';
 import type { FooterSocial } from '../types/footerSocial';
+
+interface UseFooterSocialsOptions {
+  admin?: boolean;
+  token?: string | null;
+}
 
 interface UseFooterSocialsResult {
   socials: FooterSocial[];
@@ -9,27 +14,56 @@ interface UseFooterSocialsResult {
   reload: () => Promise<void>;
 }
 
-export function useFooterSocials(token?: string): UseFooterSocialsResult {
+export function useFooterSocials(options: UseFooterSocialsOptions = {}): UseFooterSocialsResult {
+  const { admin = false, token = null } = options;
   const [socials, setSocials] = useState<FooterSocial[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestId = useRef(0);
 
   const reload = useCallback(async (): Promise<void> => {
+    requestId.current += 1;
+    const activeRequestId = requestId.current;
+
+    if (admin && !token) {
+      setSocials([]);
+      setIsLoading(false);
+      setError('Sesi admin tidak valid.');
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
+
     try {
-      const result = await listFooterSocials(token);
+      const result =
+        admin && token
+          ? await getAdminFooterSocials(token)
+          : await getFooterSocials();
+
+      if (activeRequestId !== requestId.current) {
+        return;
+      }
+
       setSocials(result.socials);
     } catch {
-      setError('Daftar media sosial belum dapat dimuat.');
-      setSocials([]);
+      if (activeRequestId === requestId.current) {
+        setError('Daftar media sosial belum dapat dimuat.');
+        setSocials([]);
+      }
     } finally {
-      setIsLoading(false);
+      if (activeRequestId === requestId.current) {
+        setIsLoading(false);
+      }
     }
-  }, [token]);
+  }, [admin, token]);
 
   useEffect(() => {
     void reload();
+
+    return () => {
+      requestId.current += 1;
+    };
   }, [reload]);
 
   return { socials, isLoading, error, reload };

@@ -65,7 +65,12 @@ const emptySocialForm: SocialFormState = {
 const SiteSettingsPage: React.FC = () => {
   const { token } = useAuth();
   const { settings, reload, isLoading } = useSiteSettings();
-  const { socials, reload: reloadSocials, isLoading: isLoadingSocials, error: socialsError } = useFooterSocials(token);
+  const {
+    socials,
+    reload: reloadSocials,
+    isLoading: isLoadingSocials,
+    error: socialsError,
+  } = useFooterSocials({ admin: true, token });
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [isSaving, setIsSaving] = useState(false);
   const [isSocialSaving, setIsSocialSaving] = useState(false);
