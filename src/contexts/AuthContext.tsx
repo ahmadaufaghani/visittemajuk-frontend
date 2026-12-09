@@ -3,6 +3,7 @@ import {
   getCurrentUser,
   loginRequest,
   logoutRequest,
+  type AuthPayload,
   type AuthUser,
 } from '../services/authApi';
 import { AuthContext } from './authContextValue';
@@ -38,6 +39,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem(USER_STORAGE_KEY);
   }, []);
 
+  const updateSession = useCallback((auth: AuthPayload) => {
+    setUser(auth.user);
+    setToken(auth.token);
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(auth.user));
+    localStorage.setItem(TOKEN_STORAGE_KEY, auth.token);
+  }, []);
+
   useEffect(() => setUnauthorizedHandler(clearSession), [clearSession]);
 
   useEffect(() => {
@@ -68,10 +76,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const auth = await loginRequest(username, password);
 
-      setUser(auth.user);
-      setToken(auth.token);
-      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(auth.user));
-      localStorage.setItem(TOKEN_STORAGE_KEY, auth.token);
+      updateSession(auth);
 
       return true;
     } catch (loginError: unknown) {
@@ -98,6 +103,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     token,
     login,
     logout,
+    updateSession,
     isAuthenticated: !!user && !!token,
     isLoading,
   };

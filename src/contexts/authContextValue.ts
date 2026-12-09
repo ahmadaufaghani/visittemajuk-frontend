@@ -1,11 +1,12 @@
 import { createContext, useContext } from 'react';
-import type { AuthUser } from '../services/authApi';
+import type { AuthPayload, AuthUser } from '../services/authApi';
 
 export interface AuthContextType {
   user: AuthUser | null;
   token: string | null;
   login: (username: string, password: string) => Promise<boolean>;
   logout: () => void;
+  updateSession: (auth: AuthPayload) => void;
   isAuthenticated: boolean;
   isLoading: boolean;
 }

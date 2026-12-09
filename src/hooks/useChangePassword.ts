@@ -1,9 +1,13 @@
 import { useCallback, useState } from 'react';
 import { ApiError } from '../lib/api';
-import { changePasswordRequest, type ChangePasswordPayload } from '../services/authApi';
+import {
+  changePasswordRequest,
+  type AuthPayload,
+  type ChangePasswordPayload,
+} from '../services/authApi';
 
 interface UseChangePasswordResult {
-  changePassword: (payload: ChangePasswordPayload) => Promise<boolean>;
+  changePassword: (payload: ChangePasswordPayload) => Promise<AuthPayload | null>;
   isSubmitting: boolean;
   errorMessage: string | null;
   fieldErrors: Record<string, string[]>;
@@ -20,10 +24,10 @@ export function useChangePassword(token: string | null): UseChangePasswordResult
     setFieldErrors({});
   }, []);
 
-  const changePassword = async (payload: ChangePasswordPayload): Promise<boolean> => {
+  const changePassword = async (payload: ChangePasswordPayload): Promise<AuthPayload | null> => {
     if (!token) {
       setErrorMessage('Sesi admin tidak valid.');
-      return false;
+      return null;
     }
 
     setIsSubmitting(true);
@@ -31,16 +35,15 @@ export function useChangePassword(token: string | null): UseChangePasswordResult
     setFieldErrors({});
 
     try {
-      await changePasswordRequest(payload, token);
-      return true;
+      return await changePasswordRequest(payload, token);
     } catch (caught) {
       if (caught instanceof ApiError) {
         setErrorMessage(caught.message);
         setFieldErrors(caught.errors ?? {});
-        return false;
+        return null;
       }
       setErrorMessage('Password belum dapat diperbarui.');
-      return false;
+      return null;
     } finally {
       setIsSubmitting(false);
     }

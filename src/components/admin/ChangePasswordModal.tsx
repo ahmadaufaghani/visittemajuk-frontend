@@ -12,7 +12,7 @@ interface ChangePasswordModalProps {
 const PASSWORD_MIN_LENGTH = 8;
 
 const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClose }) => {
-  const { token } = useAuth();
+  const { token, updateSession } = useAuth();
   const { changePassword, isSubmitting, errorMessage, fieldErrors, reset } =
     useChangePassword(token);
 
@@ -71,13 +71,14 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
       return;
     }
 
-    const success = await changePassword({
+    const auth = await changePassword({
       current_password: currentPassword,
       password: newPassword,
       password_confirmation: confirmPassword,
     });
 
-    if (success) {
+    if (auth) {
+      updateSession(auth);
       toast.success('Password berhasil diperbarui.');
       onClose();
     }

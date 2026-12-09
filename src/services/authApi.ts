@@ -8,7 +8,7 @@ export interface AuthUser {
   updated_at?: string | null;
 }
 
-interface AuthPayload {
+export interface AuthPayload {
   user: AuthUser;
   token: string;
 }
@@ -46,10 +46,12 @@ export async function getCurrentUser(token: string): Promise<AuthUser> {
 export async function changePasswordRequest(
   payload: ChangePasswordPayload,
   token: string,
-): Promise<void> {
-  await apiRequest<null>('/auth/password', {
+): Promise<AuthPayload> {
+  const response = await apiRequest<AuthPayload>('/auth/password', {
     method: 'PUT',
     token,
     body: payload,
   });
+
+  return response.data;
 }
