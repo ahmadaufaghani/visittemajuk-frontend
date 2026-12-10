@@ -73,6 +73,12 @@ const PhotographyTipForm: React.FC = () => {
   useEffect(() => {
     handleApiErrorRef.current = handleApiError;
   }, [handleApiError]);
+  // A token change (password change here or a session update from another tab) must not
+  // reset or reload the form, so the load effect reads the token from this ref instead.
+  const tokenRef = useRef(token);
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
 
   const [loadStatus, setLoadStatus] = useState<LoadStatus>(isEdit ? 'loading' : 'loaded');
   const [reloadKey, setReloadKey] = useState(0);
@@ -132,15 +138,16 @@ const PhotographyTipForm: React.FC = () => {
 
     setLoadStatus('loading');
 
-    // ProtectedRoute guarantees a token on admin routes; wait for it otherwise.
-    if (!token) return undefined;
+    // ProtectedRoute only renders admin routes once the session has a token.
+    const currentToken = tokenRef.current;
+    if (!currentToken) return undefined;
 
     let isActive = true;
     const tipId = Number(id);
 
     const loadTip = async () => {
       try {
-        const tips = await getAdminPhotographyTips(token);
+        const tips = await getAdminPhotographyTips(currentToken);
         if (!isActive) return;
 
         const tip = tips.find((item) => item.id === tipId);
@@ -169,7 +176,7 @@ const PhotographyTipForm: React.FC = () => {
     return () => {
       isActive = false;
     };
-  }, [id, isEdit, token, reloadKey, replaceLocalPreview]);
+  }, [id, isEdit, reloadKey, replaceLocalPreview]);
 
   const clearFieldError = (field: FormField) => {
     setFieldErrors((prev) => {
