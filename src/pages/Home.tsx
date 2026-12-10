@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import Slider from 'react-slick';
+import Slider, { type Settings } from 'react-slick';
 import Hero from '../components/Hero';
 import SectionTitle from '../components/SectionTitle';
 import Card from '../components/Card';
@@ -8,7 +8,18 @@ import Testimonial from '../components/Testimonial';
 import { useAccommodations } from '../hooks/useAccommodations';
 import { useDestinations } from '../hooks/useDestinations';
 import { storageUrl } from '../utils/storageUrl';
-import { Map, MapPin, Compass, Utensils, Camera, ChevronRight, Bus, Bed } from 'lucide-react';
+import {
+  Map,
+  MapPin,
+  Compass,
+  Utensils,
+  Camera,
+  ChevronRight,
+  Bus,
+  Bed,
+  AlertCircle,
+  RefreshCw,
+} from 'lucide-react';
 import avatar from '../assets/img/user.png'
 import { useReviews } from '../hooks/useReview';
 import dateFormatter from '../utils/dateFormatter';
@@ -30,10 +41,49 @@ function formatAccommodationPrice(accommodation: { minPrice: number; maxPrice: n
   return `${formatRupiah(accommodation.minPrice)} - ${formatRupiah(accommodation.maxPrice)}`;
 }
 
+function createBreakpointSliderSettings(itemCount: number, slidesToShow: number): Settings {
+  const canSlide = itemCount > slidesToShow;
+
+  return {
+    slidesToShow,
+    dots: canSlide,
+    arrows: canSlide,
+    infinite: canSlide,
+    autoplay: canSlide,
+  };
+}
+
+function createSliderSettings(itemCount: number, desktopSlidesToShow: number): Settings {
+  const tabletSlidesToShow = Math.min(desktopSlidesToShow, 2);
+  const mobileSlidesToShow = 1;
+
+  return {
+    ...createBreakpointSliderSettings(itemCount, desktopSlidesToShow),
+    speed: 500,
+    slidesToScroll: 1,
+    autoplaySpeed: 5000,
+    responsive: [
+      {
+        breakpoint: 1024,
+        settings: createBreakpointSliderSettings(itemCount, tabletSlidesToShow),
+      },
+      {
+        breakpoint: 640,
+        settings: createBreakpointSliderSettings(itemCount, mobileSlidesToShow),
+      },
+    ],
+  };
+}
+
 const Home: React.FC = () => {
   const [isLoaded, setIsLoaded] = useState(false);
 
-  const { settings } = useSiteSettings();
+  const {
+    settings,
+    isLoading: isLoadingSettings,
+    error: settingsError,
+    reload: reloadSettings,
+  } = useSiteSettings();
 
   const hero = settings['home.hero'];
   const intro = settings['home.intro'];
@@ -66,24 +116,53 @@ const Home: React.FC = () => {
     return () => clearTimeout(timer);
   }, []);
 
-  const featuredDestinations = destinations.slice(0, 3);
+  const displayedDestinations = destinations.slice(0, 6);
+  const displayedAccommodations = accommodations.slice(0, 6);
   const featuredReviews = reviews?.slice(0, 4) ?? [];
 
-  const sliderSettings = {
-    dots: true,
-    infinite: destinations.length > 1,
-    speed: 500,
-    slidesToShow: 3,
-    slidesToScroll: 1,
-    autoplay: true,
-    autoplaySpeed: 5000,
-    responsive: [
-      { breakpoint: 1024, settings: { slidesToShow: 2 } },
-      { breakpoint: 640, settings: { slidesToShow: 1 } },
-    ],
-  };
+  const destinationSliderSettings = createSliderSettings(displayedDestinations.length, 3);
+  const accommodationSliderSettings = createSliderSettings(displayedAccommodations.length, 3);
+  const testimonialSliderSettings = createSliderSettings(featuredReviews.length, 2);
 
-  const testimonialSettings = { ...sliderSettings, slidesToShow: 2, infinite: featuredReviews.length > 1 };
+  if (isLoadingSettings) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="min-h-screen flex flex-col items-center justify-center py-24 px-4"
+      >
+        <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mb-4" />
+        <p className="text-gray-600 text-lg">Memuat beranda...</p>
+      </div>
+    );
+  }
+
+  if (settingsError) {
+    return (
+      <div
+        role="alert"
+        className="min-h-screen flex flex-col items-center justify-center py-24 px-4 text-center"
+      >
+        <div className="w-24 h-24 bg-red-50 rounded-full flex items-center justify-center mb-6">
+          <AlertCircle className="h-12 w-12 text-red-500" />
+        </div>
+        <h2 className="text-2xl font-bold text-gray-800 mb-2 font-heading">
+          Gagal memuat beranda
+        </h2>
+        <p className="text-gray-600 max-w-md mb-6">{settingsError}</p>
+        <button
+          type="button"
+          onClick={() => {
+            void reloadSettings();
+          }}
+          className="inline-flex items-center bg-primary hover:bg-primary-dark text-white font-medium px-6 py-3 rounded-md shadow transition-colors duration-200"
+        >
+          <RefreshCw className="mr-2 h-5 w-5" />
+          Coba Lagi
+        </button>
+      </div>
+    );
+  }
 
   if (!hero) {
     return (
@@ -200,9 +279,9 @@ const Home: React.FC = () => {
             </div>
           )}
 
-          {!isLoadingDestinations && !destinationsError && destinations.length > 0 ? (
-            <Slider {...sliderSettings} className="destination-slider">
-              {destinations.slice(0, 6).map((destination) => (
+          {!isLoadingDestinations && !destinationsError && displayedDestinations.length > 0 ? (
+            <Slider {...destinationSliderSettings} className="destination-slider">
+              {displayedDestinations.map((destination) => (
                 <div key={destination.id} className="px-2">
                   <Card
                     id={destination.id}
@@ -218,7 +297,7 @@ const Home: React.FC = () => {
             </Slider>
           ) : null}
 
-          {!isLoadingDestinations && !destinationsError && featuredDestinations.length === 0 && (
+          {!isLoadingDestinations && !destinationsError && displayedDestinations.length === 0 && (
             <div className="flex flex-col items-center justify-center py-12">
               <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-5">
                 <Compass className="h-10 w-10 text-gray-400" />
@@ -259,9 +338,9 @@ const Home: React.FC = () => {
             </div>
           )}
 
-          {!isLoadingAccommodations && !accommodationsError && accommodations.length > 0 ? (
-            <Slider {...sliderSettings} className="accommodation-slider">
-              {accommodations.slice(0, 6).map((accommodation) => (
+          {!isLoadingAccommodations && !accommodationsError && displayedAccommodations.length > 0 ? (
+            <Slider {...accommodationSliderSettings} className="accommodation-slider">
+              {displayedAccommodations.map((accommodation) => (
                 <div key={accommodation.id} className="px-2">
                   <Card
                     id={accommodation.id}
@@ -277,7 +356,7 @@ const Home: React.FC = () => {
             </Slider>
           ) : null}
 
-          {!isLoadingAccommodations && !accommodationsError && accommodations.length === 0 && (
+          {!isLoadingAccommodations && !accommodationsError && displayedAccommodations.length === 0 && (
             <div className="flex flex-col items-center justify-center py-12">
               <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-5">
                 <Compass className="h-10 w-10 text-gray-400" />
@@ -409,7 +488,7 @@ const Home: React.FC = () => {
           )}
 
           {!isLoadingReviews && !reviewsError && featuredReviews.length > 0 ? (
-            <Slider {...testimonialSettings} className="testimonial-slider" infinite={featuredReviews.length > 1}>
+            <Slider {...testimonialSliderSettings} className="testimonial-slider">
               {featuredReviews.map((review) => (
                 <div key={`${review.id}-div`} className="px-2 my-6">
                   <Testimonial

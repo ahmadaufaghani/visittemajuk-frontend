@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSiteSettings } from '../services/siteSettingsApi';
 import type { SiteSettingsMap } from '../types/siteSettings';
 
@@ -13,24 +13,39 @@ export function useSiteSettings(): UseSiteSettingsResult {
   const [settings, setSettings] = useState<SiteSettingsMap>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestId = useRef(0);
 
-  const reload = async (): Promise<void> => {
+  const reload = useCallback(async (): Promise<void> => {
+    requestId.current += 1;
+    const activeRequestId = requestId.current;
+
     setIsLoading(true);
     setError(null);
     try {
       const result = await getSiteSettings();
+      if (activeRequestId !== requestId.current) {
+        return;
+      }
       setSettings(result ?? {});
     } catch {
-      setError('Pengaturan situs belum dapat dimuat.');
-      setSettings({});
+      if (activeRequestId === requestId.current) {
+        setError('Pengaturan situs belum dapat dimuat.');
+        setSettings({});
+      }
     } finally {
-      setIsLoading(false);
+      if (activeRequestId === requestId.current) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
     void reload();
-  }, []);
+
+    return () => {
+      requestId.current += 1;
+    };
+  }, [reload]);
 
   return { settings, isLoading, error, reload };
 }
