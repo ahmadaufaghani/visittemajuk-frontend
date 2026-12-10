@@ -1,9 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useLocation } from 'react-router-dom';
 import { getDestination } from '../services/destinationsApi';
-import type { Destination, DestinationGalleryImage } from '../types/destination';
+import type { DestinationGalleryImage } from '../types/destination';
+import {
+  destinationLoadFailure,
+  destinationLoadSuccess,
+  type DestinationLoadState,
+} from '../utils/destinationLoad';
 import { storageUrl } from '../utils/storageUrl';
-import { MapPin, Clock, DollarSign, CornerDownRight, ArrowLeft } from 'lucide-react';
+import { MapPin, Clock, DollarSign, CornerDownRight, ArrowLeft, RotateCcw } from 'lucide-react';
 import Slider from 'react-slick';
 
 const DestinationDetail: React.FC = () => {
@@ -11,52 +16,46 @@ const DestinationDetail: React.FC = () => {
   const location = useLocation();
   const isFromAdmin = (location.state as { fromAdmin?: boolean } | null)?.fromAdmin ?? false;
 
-  const [destination, setDestination] = useState<Destination | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [load, setLoad] = useState<DestinationLoadState>({ status: 'loading' });
+  const [reloadKey, setReloadKey] = useState(0);
 
   const backTo = isFromAdmin ? '/admin/destinations' : '/destinasi';
   const backLabel = isFromAdmin ? 'Kembali ke Kelola Destinasi' : 'Kembali ke Daftar Destinasi';
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [slug]);
+
+  useEffect(() => {
     let isActive = true;
 
-    window.scrollTo(0, 0);
-
     if (!slug) {
-      setDestination(null);
-      setIsLoading(false);
+      setLoad({ status: 'not-found' });
       return () => {
         isActive = false;
       };
     }
 
-    setIsLoading(true);
-    setError(null);
-    setDestination(null);
+    setLoad({ status: 'loading' });
 
     getDestination(slug)
-      .then((loadedDestination) => {
+      .then((data) => {
         if (isActive) {
-          setDestination(loadedDestination);
+          setLoad(destinationLoadSuccess(data));
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (isActive) {
-          setDestination(null);
-          setError('Destinasi yang Anda cari tidak ditemukan.');
-        }
-      })
-      .finally(() => {
-        if (isActive) {
-          setIsLoading(false);
+          setLoad(destinationLoadFailure(error));
         }
       });
 
     return () => {
       isActive = false;
     };
-  }, [slug]);
+  }, [slug, reloadKey]);
+
+  const destination = load.status === 'loaded' ? load.destination : null;
 
   const sliderSettings = {
     dots: true,
@@ -68,11 +67,45 @@ const DestinationDetail: React.FC = () => {
     autoplaySpeed: 5000,
   };
 
-  if (isLoading) {
+  if (load.status === 'loading') {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center">
         <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mb-4" />
         <p className="text-gray-600 text-lg">Memuat destinasi...</p>
+      </div>
+    );
+  }
+
+  const backLink = (
+    <Link
+      to={backTo}
+      className="inline-flex items-center bg-primary hover:bg-primary-dark text-white font-medium px-6 py-3 rounded-md shadow transition-colors duration-300"
+    >
+      <ArrowLeft className="mr-2 h-5 w-5" />
+      {backLabel}
+    </Link>
+  );
+
+  if (load.status === 'failed') {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold text-gray-800 mb-4">Destinasi belum dapat dimuat</h2>
+          <p className="text-gray-600 mb-6">
+            Terjadi gangguan saat memuat destinasi. Periksa koneksi Anda, lalu coba lagi.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setReloadKey((key) => key + 1)}
+              className="inline-flex items-center border border-primary text-primary hover:bg-primary hover:text-white font-medium px-6 py-3 rounded-md transition-colors duration-300"
+            >
+              <RotateCcw className="mr-2 h-5 w-5" />
+              Coba Lagi
+            </button>
+            {backLink}
+          </div>
+        </div>
       </div>
     );
   }
@@ -82,23 +115,15 @@ const DestinationDetail: React.FC = () => {
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <h2 className="text-2xl font-bold text-gray-800 mb-4">Destinasi tidak ditemukan</h2>
-          <p className="text-gray-600 mb-6">
-            {error ?? 'Maaf, destinasi yang Anda cari tidak ditemukan.'}
-          </p>
-          <Link
-            to={backTo}
-            className="inline-flex items-center bg-primary hover:bg-primary-dark text-white font-medium px-6 py-3 rounded-md shadow transition-colors duration-300"
-          >
-            <ArrowLeft className="mr-2 h-5 w-5" />
-            {backLabel}
-          </Link>
+          <p className="text-gray-600 mb-6">Destinasi yang Anda cari tidak ditemukan.</p>
+          {backLink}
         </div>
       </div>
     );
   }
 
   const heroImageUrl = storageUrl(destination.image);
-  const galleries: DestinationGalleryImage[] = destination.galleries ?? [];
+  const galleries: DestinationGalleryImage[] = destination.galleries;
 
   return (
     <div className="min-h-screen pt-20">

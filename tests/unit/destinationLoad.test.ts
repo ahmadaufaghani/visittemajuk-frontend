@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  destinationLoadFailure,
+  destinationLoadSuccess,
+} from '../../src/utils/destinationLoad.ts';
+
+class FakeApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`HTTP ${status}`);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+const destination = {
+  id: 'pantai-temajuk',
+  title: 'Pantai Temajuk',
+  description: 'Pantai',
+  fullDescription: 'Pantai panjang',
+  image: 'destinations/a.jpg',
+  category: 'Pantai',
+  price: 'Gratis',
+  location: 'Temajuk',
+  locationMap: null,
+  openHours: '24 jam',
+  facilities: ['Parkir'],
+  activities: ['Berenang'],
+  tips: ['Bawa air'],
+  galleries: [{ id: 1, image: 'destinations/g.jpg', sort_order: 0 }],
+};
+
+describe('destinationLoadFailure', () => {
+  it('treats an ApiError 404 as not found', () => {
+    assert.deepEqual(destinationLoadFailure(new FakeApiError(404)), { status: 'not-found' });
+  });
+
+  for (const status of [500, 429, 503, 401]) {
+    it(`treats an ApiError ${status} as a failed load`, () => {
+      assert.deepEqual(destinationLoadFailure(new FakeApiError(status)), { status: 'failed' });
+    });
+  }
+
+  it('treats a network TypeError as a failed load', () => {
+    assert.deepEqual(destinationLoadFailure(new TypeError('Failed to fetch')), { status: 'failed' });
+  });
+
+  it('treats a JSON SyntaxError as a failed load', () => {
+    assert.deepEqual(destinationLoadFailure(new SyntaxError('Unexpected token <')), {
+      status: 'failed',
+    });
+  });
+
+  it('does not treat a non-ApiError carrying status 404 as not found', () => {
+    const error = Object.assign(new Error('boom'), { status: 404 });
+    assert.deepEqual(destinationLoadFailure(error), { status: 'failed' });
+  });
+
+  it('treats a non-error rejection as a failed load', () => {
+    assert.deepEqual(destinationLoadFailure('nope'), { status: 'failed' });
+  });
+});
+
+describe('destinationLoadSuccess', () => {
+  it('returns a well-formed destination unchanged', () => {
+    assert.deepEqual(destinationLoadSuccess(destination), { status: 'loaded', destination });
+  });
+
+  for (const [label, data] of [
+    ['an array', []],
+    ['a non-empty array', [destination]],
+    ['null', null],
+    ['undefined', undefined],
+    ['a string', 'pantai-temajuk'],
+    ['a number', 42],
+  ] as const) {
+    it(`treats ${label} as a failed load`, () => {
+      assert.deepEqual(destinationLoadSuccess(data), { status: 'failed' });
+    });
+  }
+
+  it('replaces missing or non-array list fields with empty arrays', () => {
+    const rest: Partial<typeof destination> = { ...destination };
+    delete rest.galleries;
+    delete rest.facilities;
+    delete rest.activities;
+    delete rest.tips;
+    const malformed = { ...rest, activities: 'Berenang', tips: null };
+
+    assert.deepEqual(destinationLoadSuccess(malformed), {
+      status: 'loaded',
+      destination: { ...rest, galleries: [], facilities: [], activities: [], tips: [] },
+    });
+  });
+});

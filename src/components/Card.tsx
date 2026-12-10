@@ -44,7 +44,7 @@ const Card: React.FC<CardProps> = ({
         <h3 className="text-xl font-semibold text-gray-800 mb-2">{title}</h3>
         <p className="text-gray-600 mb-4 line-clamp-3">{description}</p>
         <Link
-          to={`${link}/${id}`}
+          to={`${link}/${encodeURIComponent(id)}`}
           className="inline-flex items-center text-primary hover:text-primary-dark font-medium transition-colors duration-200"
         >
           Lihat Detail
