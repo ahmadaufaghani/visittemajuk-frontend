@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../contexts/authContextValue';
 import {
@@ -32,6 +32,10 @@ const fallbackCategoryOptions = ['Pantai', 'Monumen', 'Alam', 'Teluk', 'Air Terj
 
 const cleanItems = (items: string[]) => items.map((item) => item.trim()).filter(Boolean);
 
+const revokeObjectUrls = (urls: string[]) => {
+  urls.forEach((url) => URL.revokeObjectURL(url));
+};
+
 const DestinationForm: React.FC = () => {
   const { slug: id } = useParams();
   const navigate = useNavigate();
@@ -50,6 +54,8 @@ const DestinationForm: React.FC = () => {
   const [galleryPreviews, setGalleryPreviews] = useState<string[]>([]);
   const [existingGalleries, setExistingGalleries] = useState<DestinationGalleryImage[]>([]);
   const [removedGalleryIds, setRemovedGalleryIds] = useState<number[]>([]);
+  // Latest gallery preview URLs, read by the reset and unmount paths so they never revoke from a stale closure.
+  const galleryPreviewsRef = useRef<string[]>([]);
 
   const [formData, setFormData] = useState<DestinationPayload>(emptyFormData);
   const handleApiError = useApiErrorHandler();
@@ -75,7 +81,26 @@ const DestinationForm: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    galleryPreviewsRef.current = galleryPreviews;
+  }, [galleryPreviews]);
+
+  useEffect(() => {
+    const galleryPreviewsOnUnmount = galleryPreviewsRef;
+
+    return () => {
+      revokeObjectUrls(galleryPreviewsOnUnmount.current);
+    };
+  }, []);
+
+  useEffect(() => {
     let isActive = true;
+
+    revokeObjectUrls(galleryPreviewsRef.current);
+    galleryPreviewsRef.current = [];
+    setGalleryFiles([]);
+    setGalleryPreviews([]);
+    setExistingGalleries([]);
+    setRemovedGalleryIds([]);
 
     if (!isEdit || !id) {
       setIsLoading(false);
