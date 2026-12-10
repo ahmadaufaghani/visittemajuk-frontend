@@ -8,13 +8,14 @@ import {
 } from '../services/authApi';
 import { AuthContext } from './authContextValue';
 import { ApiError, setUnauthorizedHandler } from '../lib/api';
+import toast from 'react-hot-toast';
+import { resolveStoredSessionChange } from '../utils/storedSession';
 
 const USER_STORAGE_KEY = 'admin_user';
 const TOKEN_STORAGE_KEY = 'admin_token';
+const SESSION_ENDED_ELSEWHERE_TOAST_ID = 'admin-session-ended-elsewhere';
 
-const storedUser = (): AuthUser | null => {
-  const savedUser = localStorage.getItem(USER_STORAGE_KEY);
-
+const parseStoredUser = (savedUser: string | null): AuthUser | null => {
   if (!savedUser) {
     return null;
   }
@@ -22,9 +23,19 @@ const storedUser = (): AuthUser | null => {
   try {
     return JSON.parse(savedUser) as AuthUser;
   } catch {
-    localStorage.removeItem(USER_STORAGE_KEY);
     return null;
   }
+};
+
+const storedUser = (): AuthUser | null => {
+  const savedUser = localStorage.getItem(USER_STORAGE_KEY);
+  const user = parseStoredUser(savedUser);
+
+  if (savedUser && !user) {
+    localStorage.removeItem(USER_STORAGE_KEY);
+  }
+
+  return user;
 };
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -41,17 +52,58 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const clearSession = useCallback(() => {
+    const clearedToken = tokenRef.current;
+
     setActiveToken(null);
     setUser(null);
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
-    localStorage.removeItem(USER_STORAGE_KEY);
+
+    // Another tab may already have stored a newer session; only remove the one being cleared.
+    if (clearedToken !== null && localStorage.getItem(TOKEN_STORAGE_KEY) === clearedToken) {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      localStorage.removeItem(USER_STORAGE_KEY);
+    }
   }, [setActiveToken]);
 
   const updateSession = useCallback((auth: AuthPayload) => {
     setActiveToken(auth.token);
     setUser(auth.user);
+    // Write the user before the token: other tabs react to the token key and read the user then.
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(auth.user));
     localStorage.setItem(TOKEN_STORAGE_KEY, auth.token);
+  }, [setActiveToken]);
+
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.storageArea !== localStorage) return;
+      if (event.key !== TOKEN_STORAGE_KEY && event.key !== null) return;
+
+      // The event is queued, so storage may already hold a newer value than event.newValue.
+      const storedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
+
+      switch (resolveStoredSessionChange(tokenRef.current, storedToken)) {
+        case 'ignore':
+          return;
+        case 'clear':
+          // The other tab already revoked the token and cleared storage.
+          setActiveToken(null);
+          setUser(null);
+          toast.error('Sesi admin berakhir di tab lain. Silakan login kembali.', {
+            id: SESSION_ENDED_ELSEWHERE_TOAST_ID,
+          });
+          return;
+        case 'adopt': {
+          const nextUser = parseStoredUser(localStorage.getItem(USER_STORAGE_KEY));
+
+          setActiveToken(nextUser ? storedToken : null);
+          setUser(nextUser);
+          return;
+        }
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+
+    return () => window.removeEventListener('storage', handleStorage);
   }, [setActiveToken]);
 
   useEffect(
@@ -77,8 +129,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     getCurrentUser(savedToken)
       .then((currentUser) => {
+        // Another tab may have replaced the session while this request was in flight.
+        if (tokenRef.current !== savedToken) return;
+
         setUser(currentUser);
-        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(currentUser));
+
+        if (localStorage.getItem(TOKEN_STORAGE_KEY) === savedToken) {
+          localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(currentUser));
+        }
       })
       .catch((saveError: unknown) => {
         if (
