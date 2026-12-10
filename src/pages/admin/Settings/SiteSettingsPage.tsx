@@ -4,7 +4,8 @@ import { useSiteSettings } from '../../../hooks/useSiteSettings';
 import { updateSiteSettings } from '../../../services/siteSettingsApi';
 import { storageUrl } from '../../../utils/storageUrl';
 import { showConfirm } from '../../../utils/confirm';
-import { Save, Upload, Edit, Plus, Trash2, X, Map, MapPin, Utensils, Camera, Compass, Bus, Bed } from 'lucide-react';
+import { Save, Upload, Edit, Plus, Trash2, X, Map, MapPin, Utensils, Camera, Compass, Bus, Bed, AlertCircle, RefreshCw } from 'lucide-react';
+import { ApiError } from '../../../lib/api';
 import { useFooterSocials } from '../../../hooks/useFooterSocials';
 import {
   createFooterSocial,
@@ -17,9 +18,25 @@ import type {
   FooterSocialPlatform,
 } from '../../../types/footerSocial';
 import type { SiteFeature } from '../../../types/siteSettings';
+import {
+  DEFAULT_HOME_SECTION_TITLES,
+  MAPPED_SETTINGS_FIELD_KEYS,
+  MAPPED_SOCIAL_FIELD_KEYS,
+  buildSectionTitlesPayload,
+  classifySettingsErrorTabs,
+  normalizeValidationErrors,
+  partitionValidationErrors,
+  removeValidationErrorKey,
+  removeValidationErrorPrefix,
+  resolveErrorTabTarget,
+  toNullableText,
+  type HomeSectionTitleKey,
+  type SectionTitleFormValues,
+  type SettingsFieldKey,
+  type SiteSettingsTabKey,
+  type SocialFieldKey,
+} from '../../../utils/siteSettingsHelpers';
 import toast from 'react-hot-toast';
-
-type TabKey = 'home' | 'footer';
 
 const PAGE_OPTIONS = [
   { value: '/destinasi', label: 'Destinasi' },
@@ -62,28 +79,68 @@ const emptySocialForm: SocialFormState = {
   order: '0',
 };
 
-function toNullableText(value: string): string | null {
-  return value.trim() || null;
+const emptySectionTitles: SectionTitleFormValues = {
+  features: '',
+  destinations: '',
+  accommodations: '',
+  photo_spots: '',
+  testimonials: '',
+};
+
+const HOME_SECTION_TITLE_FIELDS: ReadonlyArray<{
+  key: Exclude<HomeSectionTitleKey, 'features'>;
+  fieldKey: SettingsFieldKey;
+  label: string;
+}> = [
+  { key: 'destinations', fieldKey: 'home.section_titles.destinations', label: 'Judul Bagian Destinasi' },
+  { key: 'accommodations', fieldKey: 'home.section_titles.accommodations', label: 'Judul Bagian Akomodasi' },
+  { key: 'photo_spots', fieldKey: 'home.section_titles.photo_spots', label: 'Judul Bagian Spot Foto' },
+  { key: 'testimonials', fieldKey: 'home.section_titles.testimonials', label: 'Judul Bagian Ulasan Pengunjung' },
+];
+
+function getFieldClassName(hasError: boolean): string {
+  return `w-full px-3 py-2 border rounded-md focus:ring-2 focus:border-transparent ${
+    hasError
+      ? 'border-red-500 focus:ring-red-500'
+      : 'border-gray-300 focus:ring-primary'
+  }`;
+}
+
+function renderFieldErrors(messages?: string[]): React.ReactNode {
+  if (!messages || messages.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="mt-1 space-y-0.5">
+      {messages.map((message, index) => (
+        <p key={`${message}-${index}`} className="text-xs text-red-600">
+          {message}
+        </p>
+      ))}
+    </div>
+  );
 }
 
 const SiteSettingsPage: React.FC = () => {
   const { token } = useAuth();
-  const { settings, reload, isLoading } = useSiteSettings();
+  const { settings, reload, isLoading, error: settingsError } = useSiteSettings();
   const {
     socials,
     reload: reloadSocials,
     isLoading: isLoadingSocials,
     error: socialsError,
   } = useFooterSocials({ admin: true, token });
-  const [activeTab, setActiveTab] = useState<TabKey>('home');
+  const [activeTab, setActiveTab] = useState<SiteSettingsTabKey>('home');
   const [isSaving, setIsSaving] = useState(false);
   const [isSocialSaving, setIsSocialSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
   // Home fields
   const [heroTitle, setHeroTitle] = useState('');
   const [heroSubtitle, setHeroSubtitle] = useState('');
   const [heroButtonText, setHeroButtonText] = useState('');
-  const [heroButtonLink, setHeroButtonLink] = useState('/destinasi');
+  const [heroButtonLink, setHeroButtonLink] = useState('');
   const [heroImageFile, setHeroImageFile] = useState<File | null>(null);
 
   const [introTitle, setIntroTitle] = useState('');
@@ -94,12 +151,12 @@ const SiteSettingsPage: React.FC = () => {
   const [featureIndex, setFeatureIndex] = useState<number | null>(null);
   const [featureForm, setFeatureForm] = useState<FeatureFormState>(emptyFeature);
   const [isFeatureFormOpen, setIsFeatureFormOpen] = useState(false);
-  const [featuresSectionTitle, setFeaturesSectionTitle] = useState('');
+  const [sectionTitles, setSectionTitles] = useState<SectionTitleFormValues>(emptySectionTitles);
 
   const [ctaTitle, setCtaTitle] = useState('');
   const [ctaBody, setCtaBody] = useState('');
   const [ctaButtonText, setCtaButtonText] = useState('');
-  const [ctaButtonLink, setCtaButtonLink] = useState('/transportasi');
+  const [ctaButtonLink, setCtaButtonLink] = useState('');
   const [ctaImageFile, setCtaImageFile] = useState<File | null>(null);
 
   // Footer fields
@@ -114,12 +171,26 @@ const SiteSettingsPage: React.FC = () => {
   const [editingSocialId, setEditingSocialId] = useState<number | null>(null);
   const [isSocialFormOpen, setIsSocialFormOpen] = useState(false);
   const [socialFormError, setSocialFormError] = useState<string | null>(null);
+  const [socialFieldErrors, setSocialFieldErrors] = useState<Record<string, string[]>>({});
+
+  const clearFieldError = (fieldKey: SettingsFieldKey) => {
+    setFieldErrors((prev) => removeValidationErrorKey(prev, fieldKey));
+  };
+
+  const clearSocialFieldError = (fieldKey: SocialFieldKey) => {
+    setSocialFieldErrors((prev) => removeValidationErrorKey(prev, fieldKey));
+  };
+
+  const updateSectionTitle = (key: HomeSectionTitleKey, value: string) => {
+    setSectionTitles((prev) => ({ ...prev, [key]: value }));
+    clearFieldError(`home.section_titles.${key}`);
+  };
 
   useEffect(() => {
     setHeroTitle(settings['home.hero']?.title ?? '');
     setHeroSubtitle(settings['home.hero']?.subtitle ?? '');
     setHeroButtonText(settings['home.hero']?.button_text ?? '');
-    setHeroButtonLink(settings['home.hero']?.button_link ?? '/destinasi');
+    setHeroButtonLink(settings['home.hero']?.button_link ?? '');
     setHeroImageFile(null);
 
     setIntroTitle(settings['home.intro']?.title ?? '');
@@ -127,13 +198,20 @@ const SiteSettingsPage: React.FC = () => {
     setIntroImageFile(null);
 
     setFeatures(settings['home.features'] ?? []);
-    setFeaturesSectionTitle(settings['home.section_titles']?.features ?? '');
+    const incomingSectionTitles = settings['home.section_titles'];
+    setSectionTitles({
+      features: incomingSectionTitles?.features ?? '',
+      destinations: incomingSectionTitles?.destinations ?? '',
+      accommodations: incomingSectionTitles?.accommodations ?? '',
+      photo_spots: incomingSectionTitles?.photo_spots ?? '',
+      testimonials: incomingSectionTitles?.testimonials ?? '',
+    });
 
     const cta = settings['home.transport_cta'];
     setCtaTitle(cta?.title ?? '');
     setCtaBody(cta?.body ?? '');
     setCtaButtonText(cta?.button_text ?? '');
-    setCtaButtonLink(cta?.button_link ?? '/transportasi');
+    setCtaButtonLink(cta?.button_link ?? '');
     setCtaImageFile(null);
 
     setBrandText(settings['footer.brand']?.brand_text ?? '');
@@ -145,11 +223,15 @@ const SiteSettingsPage: React.FC = () => {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (isLoading || settingsError) {
+      return;
+    }
     if (!token) {
       toast.error('Sesi admin tidak valid.');
       return;
     }
 
+    setFieldErrors({});
     setIsSaving(true);
     try {
       const payload: Record<string, unknown> = {
@@ -173,10 +255,10 @@ const SiteSettingsPage: React.FC = () => {
           button_link: toNullableText(ctaButtonLink),
           ...(ctaImageFile ? { image: ctaImageFile } : {}),
         },
-        'home.section_titles': {
-          ...(settings['home.section_titles'] ?? {}),
-          features: toNullableText(featuresSectionTitle),
-        },
+        'home.section_titles': buildSectionTitlesPayload(
+          settings['home.section_titles'],
+          sectionTitles,
+        ),
         'footer.brand': {
           brand_text: toNullableText(brandText),
           tagline: toNullableText(brandTagline),
@@ -192,8 +274,17 @@ const SiteSettingsPage: React.FC = () => {
       toast.success('Pengaturan berhasil diperbarui.');
       await reload();
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'Pengaturan belum dapat disimpan.';
-      toast.error(message);
+      if (caught instanceof ApiError && caught.status === 422) {
+        const normalized = normalizeValidationErrors(caught.errors);
+        if (Object.keys(normalized).length > 0) {
+          setFieldErrors(normalized);
+          setActiveTab((currentTab) => resolveErrorTabTarget(currentTab, normalized));
+        }
+        toast.error(caught.message || 'Periksa kembali input yang bermasalah.');
+      } else {
+        const message = caught instanceof Error ? caught.message : 'Pengaturan belum dapat disimpan.';
+        toast.error(message);
+      }
     } finally {
       setIsSaving(false);
     }
@@ -241,8 +332,15 @@ const SiteSettingsPage: React.FC = () => {
       const updated = [...features];
       updated[featureIndex] = newFeature;
       setFeatures(updated);
+      setFieldErrors((prev) =>
+        removeValidationErrorPrefix(
+          removeValidationErrorKey(prev, 'home.features'),
+          `home.features.${featureIndex}`,
+        ),
+      );
     } else {
       setFeatures([...features, newFeature]);
+      setFieldErrors((prev) => removeValidationErrorKey(prev, 'home.features'));
     }
     setIsFeatureFormOpen(false);
     setFeatureIndex(null);
@@ -255,6 +353,7 @@ const SiteSettingsPage: React.FC = () => {
       message: 'Hapus keunggulan ini?',
       onConfirm: () => {
         setFeatures((prev) => prev.filter((_, i) => i !== index));
+        setFieldErrors((prev) => removeValidationErrorPrefix(prev, 'home.features'));
       },
     });
   };
@@ -274,6 +373,7 @@ const SiteSettingsPage: React.FC = () => {
       setSocialForm(emptySocialForm);
     }
     setSocialFormError(null);
+    setSocialFieldErrors({});
     setIsSocialFormOpen(true);
   };
 
@@ -284,6 +384,8 @@ const SiteSettingsPage: React.FC = () => {
       toast.error('Sesi admin tidak valid. Silakan login ulang.');
       return;
     }
+    setSocialFormError(null);
+    setSocialFieldErrors({});
     if (!socialForm.url.trim()) {
       setSocialFormError('URL wajib diisi.');
       return;
@@ -310,8 +412,22 @@ const SiteSettingsPage: React.FC = () => {
       setEditingSocialId(null);
       setSocialForm(emptySocialForm);
     } catch (caught) {
-      const msg = caught instanceof Error ? caught.message : 'Gagal menyimpan.';
-      setSocialFormError(msg);
+      if (caught instanceof ApiError && caught.status === 422 && caught.errors) {
+        const normalized = normalizeValidationErrors(caught.errors);
+        const { mapped, unmapped } = partitionValidationErrors(
+          normalized,
+          MAPPED_SOCIAL_FIELD_KEYS,
+        );
+        setSocialFieldErrors(mapped);
+        if (unmapped.length > 0) {
+          setSocialFormError(unmapped.map((item) => item.message).join(' '));
+        } else if (Object.keys(mapped).length === 0) {
+          setSocialFormError(caught.message || 'Gagal menyimpan.');
+        }
+      } else {
+        const msg = caught instanceof Error ? caught.message : 'Gagal menyimpan.';
+        setSocialFormError(msg);
+      }
     } finally {
       setIsSocialSaving(false);
     }
@@ -337,23 +453,44 @@ const SiteSettingsPage: React.FC = () => {
     });
   };
 
+  const { unmapped: unmappedFieldErrors } = partitionValidationErrors(
+    fieldErrors,
+    MAPPED_SETTINGS_FIELD_KEYS,
+  );
+  const { hasHomeError, hasFooterError } = classifySettingsErrorTabs(fieldErrors);
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-800">Beranda & Footer</h1>
         <div className="inline-flex bg-white rounded-md shadow-sm border border-gray-200 p-1">
-          {(['home', 'footer'] as TabKey[]).map((key) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setActiveTab(key)}
-              className={`px-4 py-1.5 text-sm font-medium rounded ${
-                activeTab === key ? 'bg-primary text-white' : 'text-gray-700'
-              }`}
-            >
-              {key === 'home' ? 'Beranda' : 'Footer & Media Sosial'}
-            </button>
-          ))}
+          {(['home', 'footer'] as SiteSettingsTabKey[]).map((key) => {
+            const tabHasError = key === 'home' ? hasHomeError : hasFooterError;
+            const isActive = activeTab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setActiveTab(key)}
+                className={`inline-flex items-center gap-2 px-4 py-1.5 text-sm font-medium rounded ${
+                  isActive ? 'bg-primary text-white' : 'text-gray-700'
+                }`}
+              >
+                <span>{key === 'home' ? 'Beranda' : 'Footer & Media Sosial'}</span>
+                {tabHasError && (
+                  <span
+                    className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[11px] font-bold ${
+                      isActive ? 'bg-white text-red-600' : 'bg-red-600 text-white'
+                    }`}
+                    title="Ada kesalahan validasi pada tab ini"
+                    aria-label="Ada kesalahan validasi pada tab ini"
+                  >
+                    !
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -361,8 +498,50 @@ const SiteSettingsPage: React.FC = () => {
         <div className="bg-white rounded-lg shadow-sm p-8 text-center">
           <p className="text-gray-500">Memuat pengaturan...</p>
         </div>
+      ) : settingsError ? (
+        <div
+          role="alert"
+          className="bg-white rounded-lg shadow-sm border border-red-200 p-8 text-center space-y-4"
+        >
+          <div className="w-14 h-14 bg-red-50 rounded-full flex items-center justify-center mx-auto">
+            <AlertCircle className="h-7 w-7 text-red-600" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold text-gray-800">
+              Gagal memuat pengaturan situs
+            </h2>
+            <p className="text-sm text-gray-600">{settingsError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              void reload();
+            }}
+            className="inline-flex items-center gap-2 bg-primary hover:bg-primary-dark text-white font-medium px-5 py-2 rounded-md transition-colors duration-200"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Coba Lagi
+          </button>
+        </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-6">
+          {unmappedFieldErrors.length > 0 && (
+            <div
+              role="alert"
+              className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3"
+            >
+              <AlertCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
+              <div className="text-sm text-red-700 space-y-1">
+                <p className="font-medium">Beberapa pengaturan gagal divalidasi:</p>
+                <ul className="list-disc pl-5 space-y-0.5">
+                  {unmappedFieldErrors.map((item, index) => (
+                    <li key={`${item.key}-${index}`}>{item.message}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'home' ? (
             <>
               {/* Hero Section */}
@@ -372,27 +551,59 @@ const SiteSettingsPage: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Judul Hero</label>
-                    <input type="text" value={heroTitle} onChange={(e) => setHeroTitle(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                    <input
+                      type="text"
+                      value={heroTitle}
+                      onChange={(e) => {
+                        setHeroTitle(e.target.value);
+                        clearFieldError('home.hero.title');
+                      }}
+                      className={getFieldClassName(Boolean(fieldErrors['home.hero.title']))}
+                    />
+                    {renderFieldErrors(fieldErrors['home.hero.title'])}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Subjudul</label>
-                    <input type="text" value={heroSubtitle} onChange={(e) => setHeroSubtitle(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                    <input
+                      type="text"
+                      value={heroSubtitle}
+                      onChange={(e) => {
+                        setHeroSubtitle(e.target.value);
+                        clearFieldError('home.hero.subtitle');
+                      }}
+                      className={getFieldClassName(Boolean(fieldErrors['home.hero.subtitle']))}
+                    />
+                    {renderFieldErrors(fieldErrors['home.hero.subtitle'])}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Teks Tombol</label>
-                    <input type="text" value={heroButtonText} onChange={(e) => setHeroButtonText(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                    <input
+                      type="text"
+                      value={heroButtonText}
+                      onChange={(e) => {
+                        setHeroButtonText(e.target.value);
+                        clearFieldError('home.hero.button_text');
+                      }}
+                      className={getFieldClassName(Boolean(fieldErrors['home.hero.button_text']))}
+                    />
+                    {renderFieldErrors(fieldErrors['home.hero.button_text'])}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Tautan Tombol</label>
-                    <select value={heroButtonLink} onChange={(e) => setHeroButtonLink(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent">
+                    <select
+                      value={heroButtonLink}
+                      onChange={(e) => {
+                        setHeroButtonLink(e.target.value);
+                        clearFieldError('home.hero.button_link');
+                      }}
+                      className={getFieldClassName(Boolean(fieldErrors['home.hero.button_link']))}
+                    >
+                      <option value="">Tanpa tautan</option>
                       {PAGE_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>{opt.label}</option>
                       ))}
                     </select>
+                    {renderFieldErrors(fieldErrors['home.hero.button_link'])}
                   </div>
                 </div>
 
@@ -404,11 +615,19 @@ const SiteSettingsPage: React.FC = () => {
                     <label className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md cursor-pointer transition-colors">
                       <Upload className="h-4 w-4" />
                       <span>{heroImageFile ? 'Ganti gambar' : 'Unggah gambar'}</span>
-                      <input type="file" accept="image/jpeg,image/webp" className="hidden"
-                        onChange={(e) => setHeroImageFile(e.target.files?.[0] ?? null)} />
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={(e) => {
+                          setHeroImageFile(e.target.files?.[0] ?? null);
+                          clearFieldError('home.hero.image');
+                        }}
+                      />
                     </label>
                     <p className="text-xs text-gray-500">Maks 1 MB. Format: JPG, JPEG, WebP.</p>
                   </div>
+                  {renderFieldErrors(fieldErrors['home.hero.image'])}
                 </div>
               </section>
 
@@ -417,13 +636,29 @@ const SiteSettingsPage: React.FC = () => {
                 <h2 className="text-lg font-semibold text-gray-800">Tentang (Intro)</h2>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Judul</label>
-                  <input type="text" value={introTitle} onChange={(e) => setIntroTitle(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                  <input
+                    type="text"
+                    value={introTitle}
+                    onChange={(e) => {
+                      setIntroTitle(e.target.value);
+                      clearFieldError('home.intro.title');
+                    }}
+                    className={getFieldClassName(Boolean(fieldErrors['home.intro.title']))}
+                  />
+                  {renderFieldErrors(fieldErrors['home.intro.title'])}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Isi</label>
-                  <textarea value={introBody} onChange={(e) => setIntroBody(e.target.value)} rows={5}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                  <textarea
+                    value={introBody}
+                    onChange={(e) => {
+                      setIntroBody(e.target.value);
+                      clearFieldError('home.intro.body');
+                    }}
+                    rows={5}
+                    className={getFieldClassName(Boolean(fieldErrors['home.intro.body']))}
+                  />
+                  {renderFieldErrors(fieldErrors['home.intro.body'])}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Gambar Pendukung</label>
@@ -433,11 +668,19 @@ const SiteSettingsPage: React.FC = () => {
                     <label className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md cursor-pointer transition-colors">
                       <Upload className="h-4 w-4" />
                       <span>{introImageFile ? 'Ganti gambar' : 'Unggah gambar'}</span>
-                      <input type="file" accept="image/jpeg,image/webp" className="hidden"
-                        onChange={(e) => setIntroImageFile(e.target.files?.[0] ?? null)} />
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={(e) => {
+                          setIntroImageFile(e.target.files?.[0] ?? null);
+                          clearFieldError('home.intro.image');
+                        }}
+                      />
                     </label>
                     <p className="text-xs text-gray-500">Maks 1 MB. Format: JPG, JPEG, WebP.</p>
                   </div>
+                  {renderFieldErrors(fieldErrors['home.intro.image'])}
                 </div>
               </section>
 
@@ -452,9 +695,14 @@ const SiteSettingsPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Judul Bagian</label>
-                  <input type="text" value={featuresSectionTitle}
-                    onChange={(e) => setFeaturesSectionTitle(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                  <input
+                    type="text"
+                    value={sectionTitles.features}
+                    onChange={(e) => updateSectionTitle('features', e.target.value)}
+                    placeholder={DEFAULT_HOME_SECTION_TITLES.features}
+                    className={getFieldClassName(Boolean(fieldErrors['home.section_titles.features']))}
+                  />
+                  {renderFieldErrors(fieldErrors['home.section_titles.features'])}
                 </div>
 
                 {features.length === 0 ? (
@@ -501,27 +749,59 @@ const SiteSettingsPage: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Judul</label>
-                    <input type="text" value={ctaTitle} onChange={(e) => setCtaTitle(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                    <input
+                      type="text"
+                      value={ctaTitle}
+                      onChange={(e) => {
+                        setCtaTitle(e.target.value);
+                        clearFieldError('home.transport_cta.title');
+                      }}
+                      className={getFieldClassName(Boolean(fieldErrors['home.transport_cta.title']))}
+                    />
+                    {renderFieldErrors(fieldErrors['home.transport_cta.title'])}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Teks Tombol</label>
-                    <input type="text" value={ctaButtonText} onChange={(e) => setCtaButtonText(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                    <input
+                      type="text"
+                      value={ctaButtonText}
+                      onChange={(e) => {
+                        setCtaButtonText(e.target.value);
+                        clearFieldError('home.transport_cta.button_text');
+                      }}
+                      className={getFieldClassName(Boolean(fieldErrors['home.transport_cta.button_text']))}
+                    />
+                    {renderFieldErrors(fieldErrors['home.transport_cta.button_text'])}
                   </div>
                   <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-gray-700 mb-1">Tautan Tombol</label>
-                    <select value={ctaButtonLink} onChange={(e) => setCtaButtonLink(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent">
+                    <select
+                      value={ctaButtonLink}
+                      onChange={(e) => {
+                        setCtaButtonLink(e.target.value);
+                        clearFieldError('home.transport_cta.button_link');
+                      }}
+                      className={getFieldClassName(Boolean(fieldErrors['home.transport_cta.button_link']))}
+                    >
+                      <option value="">Tanpa tautan</option>
                       {PAGE_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>{opt.label}</option>
                       ))}
                     </select>
+                    {renderFieldErrors(fieldErrors['home.transport_cta.button_link'])}
                   </div>
                   <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-gray-700 mb-1">Isi</label>
-                    <textarea value={ctaBody} onChange={(e) => setCtaBody(e.target.value)} rows={4}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                    <textarea
+                      value={ctaBody}
+                      onChange={(e) => {
+                        setCtaBody(e.target.value);
+                        clearFieldError('home.transport_cta.body');
+                      }}
+                      rows={4}
+                      className={getFieldClassName(Boolean(fieldErrors['home.transport_cta.body']))}
+                    />
+                    {renderFieldErrors(fieldErrors['home.transport_cta.body'])}
                   </div>
                 </div>
                 <div>
@@ -532,11 +812,39 @@ const SiteSettingsPage: React.FC = () => {
                     <label className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md cursor-pointer transition-colors">
                       <Upload className="h-4 w-4" />
                       <span>{ctaImageFile ? 'Ganti gambar' : 'Unggah gambar'}</span>
-                      <input type="file" accept="image/jpeg,image/webp" className="hidden"
-                        onChange={(e) => setCtaImageFile(e.target.files?.[0] ?? null)} />
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={(e) => {
+                          setCtaImageFile(e.target.files?.[0] ?? null);
+                          clearFieldError('home.transport_cta.image');
+                        }}
+                      />
                     </label>
                     <p className="text-xs text-gray-500">Maks 1 MB. Format: JPG, JPEG, WebP.</p>
                   </div>
+                  {renderFieldErrors(fieldErrors['home.transport_cta.image'])}
+                </div>
+              </section>
+
+              {/* Home Section Titles */}
+              <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
+                <h2 className="text-lg font-semibold text-gray-800">Judul Bagian Beranda</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {HOME_SECTION_TITLE_FIELDS.map(({ key, fieldKey, label }) => (
+                    <div key={key}>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+                      <input
+                        type="text"
+                        value={sectionTitles[key]}
+                        onChange={(e) => updateSectionTitle(key, e.target.value)}
+                        placeholder={DEFAULT_HOME_SECTION_TITLES[key]}
+                        className={getFieldClassName(Boolean(fieldErrors[fieldKey]))}
+                      />
+                      {renderFieldErrors(fieldErrors[fieldKey])}
+                    </div>
+                  ))}
                 </div>
               </section>
             </>
@@ -547,13 +855,29 @@ const SiteSettingsPage: React.FC = () => {
                 <h2 className="text-lg font-semibold text-gray-800">Brand Footer</h2>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Nama Brand</label>
-                  <input type="text" value={brandText} onChange={(e) => setBrandText(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                  <input
+                    type="text"
+                    value={brandText}
+                    onChange={(e) => {
+                      setBrandText(e.target.value);
+                      clearFieldError('footer.brand.brand_text');
+                    }}
+                    className={getFieldClassName(Boolean(fieldErrors['footer.brand.brand_text']))}
+                  />
+                  {renderFieldErrors(fieldErrors['footer.brand.brand_text'])}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Tagline</label>
-                  <textarea value={brandTagline} onChange={(e) => setBrandTagline(e.target.value)} rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                  <textarea
+                    value={brandTagline}
+                    onChange={(e) => {
+                      setBrandTagline(e.target.value);
+                      clearFieldError('footer.brand.tagline');
+                    }}
+                    rows={3}
+                    className={getFieldClassName(Boolean(fieldErrors['footer.brand.tagline']))}
+                  />
+                  {renderFieldErrors(fieldErrors['footer.brand.tagline'])}
                 </div>
               </section>
 
@@ -562,19 +886,43 @@ const SiteSettingsPage: React.FC = () => {
                 <h2 className="text-lg font-semibold text-gray-800">Kontak</h2>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Alamat</label>
-                  <textarea value={contactAddress} onChange={(e) => setContactAddress(e.target.value)} rows={2}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                  <textarea
+                    value={contactAddress}
+                    onChange={(e) => {
+                      setContactAddress(e.target.value);
+                      clearFieldError('footer.contact.address');
+                    }}
+                    rows={2}
+                    className={getFieldClassName(Boolean(fieldErrors['footer.contact.address']))}
+                  />
+                  {renderFieldErrors(fieldErrors['footer.contact.address'])}
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Telepon</label>
-                    <input type="text" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                    <input
+                      type="text"
+                      value={contactPhone}
+                      onChange={(e) => {
+                        setContactPhone(e.target.value);
+                        clearFieldError('footer.contact.phone');
+                      }}
+                      className={getFieldClassName(Boolean(fieldErrors['footer.contact.phone']))}
+                    />
+                    {renderFieldErrors(fieldErrors['footer.contact.phone'])}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                    <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                    <input
+                      type="email"
+                      value={contactEmail}
+                      onChange={(e) => {
+                        setContactEmail(e.target.value);
+                        clearFieldError('footer.contact.email');
+                      }}
+                      className={getFieldClassName(Boolean(fieldErrors['footer.contact.email']))}
+                    />
+                    {renderFieldErrors(fieldErrors['footer.contact.email'])}
                   </div>
                 </div>
               </section>
@@ -730,33 +1078,61 @@ const SiteSettingsPage: React.FC = () => {
               )}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Platform</label>
-                <select value={socialForm.platform}
-                  onChange={(e) => setSocialForm({ ...socialForm, platform: e.target.value as FooterSocialPlatform })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent">
+                <select
+                  value={socialForm.platform}
+                  onChange={(e) => {
+                    setSocialForm({ ...socialForm, platform: e.target.value as FooterSocialPlatform });
+                    clearSocialFieldError('platform');
+                  }}
+                  className={getFieldClassName(Boolean(socialFieldErrors.platform))}
+                >
                   {SOCIAL_PLATFORMS.map((p) => (
                     <option key={p} value={p}>{p}</option>
                   ))}
                 </select>
+                {renderFieldErrors(socialFieldErrors.platform)}
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Label (opsional)</label>
-                <input type="text" value={socialForm.label}
-                  onChange={(e) => setSocialForm({ ...socialForm, label: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
-                  placeholder="cth: IG Visit Temajuk" />
+                <input
+                  type="text"
+                  value={socialForm.label}
+                  onChange={(e) => {
+                    setSocialForm({ ...socialForm, label: e.target.value });
+                    clearSocialFieldError('label');
+                  }}
+                  className={getFieldClassName(Boolean(socialFieldErrors.label))}
+                  placeholder="cth: IG Visit Temajuk"
+                />
+                {renderFieldErrors(socialFieldErrors.label)}
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">URL</label>
-                <input type="url" value={socialForm.url}
-                  onChange={(e) => setSocialForm({ ...socialForm, url: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
-                  placeholder="https://instagram.com/visit.temajuk" />
+                <input
+                  type="url"
+                  value={socialForm.url}
+                  onChange={(e) => {
+                    setSocialForm({ ...socialForm, url: e.target.value });
+                    clearSocialFieldError('url');
+                  }}
+                  className={getFieldClassName(Boolean(socialFieldErrors.url))}
+                  placeholder="https://instagram.com/visit.temajuk"
+                />
+                {renderFieldErrors(socialFieldErrors.url)}
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Urutan</label>
-                <input type="number" min="0" value={socialForm.order}
-                  onChange={(e) => setSocialForm({ ...socialForm, order: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                <input
+                  type="number"
+                  min="0"
+                  value={socialForm.order}
+                  onChange={(e) => {
+                    setSocialForm({ ...socialForm, order: e.target.value });
+                    clearSocialFieldError('order');
+                  }}
+                  className={getFieldClassName(Boolean(socialFieldErrors.order))}
+                />
+                {renderFieldErrors(socialFieldErrors.order)}
               </div>
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => setIsSocialFormOpen(false)}

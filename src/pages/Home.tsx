@@ -25,6 +25,10 @@ import { useReviews } from '../hooks/useReview';
 import dateFormatter from '../utils/dateFormatter';
 import { usePhotoSpots } from '../hooks/usePhotoSpots';
 import { useSiteSettings } from '../hooks/useSiteSettings';
+import {
+  resolveHomeSectionTitle,
+  resolveTransportCta,
+} from '../utils/siteSettingsHelpers';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Map, MapPin, Utensils, Camera, Compass, Bus, Bed,
@@ -89,7 +93,7 @@ const Home: React.FC = () => {
   const intro = settings['home.intro'];
   const titles = settings['home.section_titles'];
   const featuresSetting = settings['home.features'];
-  const transportCta = settings['home.transport_cta'];
+  const resolvedTransportCta = resolveTransportCta(settings['home.transport_cta']);
   const features = useMemo(() => {
     if (!featuresSetting || !Array.isArray(featuresSetting) || featuresSetting.length === 0) {
       return [];
@@ -231,7 +235,7 @@ const Home: React.FC = () => {
         <section className="py-16 bg-gray-50">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <SectionTitle
-              title={titles?.features ?? 'Kenapa Harus Mengunjungi Temajuk?'}
+              title={resolveHomeSectionTitle(titles, 'features')}
               subtitle="Temajuk menawarkan berbagai keunikan dan pengalaman wisata yang menarik"
               center
             />
@@ -257,7 +261,10 @@ const Home: React.FC = () => {
       <section className="py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-end mb-12">
-            <SectionTitle title={titles?.destinations ?? ''} subtitle="Jelajahi tempat-tempat menarik di Temajuk" />
+            <SectionTitle
+              title={resolveHomeSectionTitle(titles, 'destinations')}
+              subtitle="Jelajahi tempat-tempat menarik di Temajuk"
+            />
             <Link
               to="/destinasi"
               className="text-primary hover:text-primary-dark font-medium flex items-center transition-colors duration-200"
@@ -316,7 +323,10 @@ const Home: React.FC = () => {
       <section className="py-16 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-end mb-12">
-            <SectionTitle title={titles?.accommodations ?? ''} subtitle="Temukan penginapan nyaman untuk liburan Anda" />
+            <SectionTitle
+              title={resolveHomeSectionTitle(titles, 'accommodations')}
+              subtitle="Temukan penginapan nyaman untuk liburan Anda"
+            />
             <Link
               to="/akomodasi"
               className="text-primary hover:text-primary-dark font-medium flex items-center transition-colors duration-200"
@@ -372,29 +382,35 @@ const Home: React.FC = () => {
         </div>
       </section>
 
-      {transportCta && (
+      {resolvedTransportCta && (
         <section className="py-16 bg-primary">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
               <div className="text-white">
-                <h2 className="text-3xl md:text-4xl font-bold mb-4 font-heading">{transportCta.title}</h2>
-                <p className="text-gray-100 mb-6 text-lg">
-                  {transportCta.body}
-                </p>
-                {transportCta.button_link && (
+                {resolvedTransportCta.title && (
+                  <h2 className="text-3xl md:text-4xl font-bold mb-4 font-heading">
+                    {resolvedTransportCta.title}
+                  </h2>
+                )}
+                {resolvedTransportCta.body && (
+                  <p className="text-gray-100 mb-6 text-lg">
+                    {resolvedTransportCta.body}
+                  </p>
+                )}
+                {resolvedTransportCta.buttonText && resolvedTransportCta.buttonLink && (
                   <Link
-                    to={transportCta.button_link}
+                    to={resolvedTransportCta.buttonLink}
                     className="inline-flex items-center bg-white hover:bg-gray-100 text-primary font-medium px-6 py-3 rounded-md shadow transition-all duration-300 transform hover:scale-105"
                   >
                     <Compass className="mr-2 h-5 w-5" />
-                    {transportCta.button_text}
+                    {resolvedTransportCta.buttonText}
                   </Link>
                 )}
               </div>
-              {transportCta.image && (
+              {resolvedTransportCta.image && (
                 <div className="hidden md:block">
                   <img
-                    src={storageUrl(transportCta.image)}
+                    src={storageUrl(resolvedTransportCta.image)}
                     alt="Transportasi Temajuk"
                     className="rounded-lg shadow-lg w-full h-auto object-cover"
                   />
@@ -408,7 +424,10 @@ const Home: React.FC = () => {
       <section className="py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-end mb-12">
-            <SectionTitle title={titles?.photo_spots ?? ''} subtitle="Abadikan momen liburan Anda di lokasi-lokasi menarik" />
+            <SectionTitle
+              title={resolveHomeSectionTitle(titles, 'photo_spots')}
+              subtitle="Abadikan momen liburan Anda di lokasi-lokasi menarik"
+            />
             <Link
               to="/foto"
               className="text-primary hover:text-primary-dark font-medium flex items-center transition-colors duration-200"
@@ -465,7 +484,10 @@ const Home: React.FC = () => {
       <section className="py-16 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-end mb-12">
-            <SectionTitle title={titles?.testimonials ?? ''} subtitle="Apa kata mereka tentang pengalaman di Temajuk" />
+            <SectionTitle
+              title={resolveHomeSectionTitle(titles, 'testimonials')}
+              subtitle="Apa kata mereka tentang pengalaman di Temajuk"
+            />
             <Link
               to="/ulasan"
               className="text-primary hover:text-primary-dark font-medium flex items-center transition-colors duration-200"
