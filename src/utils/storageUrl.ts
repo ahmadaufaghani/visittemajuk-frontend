@@ -1,4 +1,4 @@
-const FALLBACK_IMAGE = '/images/batu-nenek-aluwi.jpg';
+import { resolveStorageUrl } from './resolveStorageUrl';
 
 function apiOrigin(): string {
   const configured = import.meta.env.VITE_API_BASE_URL?.trim();
@@ -14,28 +14,13 @@ function apiOrigin(): string {
   return '';
 }
 
+/**
+ * Resolves an image value from the API to a URL the browser can load.
+ * See `resolveStorageUrl` for the rules.
+ *
+ * A `File` resolves to the fallback image. Callers that preview a `File`
+ * create the object URL themselves and revoke it when the preview goes away.
+ */
 export function storageUrl(path: string | File | null | undefined): string {
-  if (path === null || path === undefined) {
-    return FALLBACK_IMAGE;
-  }
-
-  if (typeof path === 'string') {
-    if (path === '') {
-      return FALLBACK_IMAGE;
-    }
-
-    if (/^https?:\/\//i.test(path) || path.startsWith('data:')) {
-      return path;
-    }
-
-    const origin = apiOrigin();
-    const normalized = path.replace(/^\/+/, '');
-    if (origin) {
-      return `${origin}/storage/${normalized}`;
-    }
-
-    return `/storage/${normalized}`;
-  }
-
-  return URL.createObjectURL(path);
+  return resolveStorageUrl(path, apiOrigin());
 }
