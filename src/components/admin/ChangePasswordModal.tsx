@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/authContextValue';
 import { useChangePassword } from '../../hooks/useChangePassword';
+import { useModalDialog } from '../../hooks/useModalDialog';
 import { Eye, EyeOff, Key, Lock, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -37,18 +38,21 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
     }
   }, [isOpen, reset]);
 
-  useEffect(() => {
-    if (!isOpen) {
-      return;
+  const currentPasswordRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useModalDialog<HTMLDivElement>({
+    isOpen,
+    onClose,
+    isCloseBlocked: isSubmitting,
+    initialFocusRef: currentPasswordRef,
+  });
+
+  // Backdrop, X, and Batal. The request is never aborted, so closing waits
+  // until it settles.
+  const requestClose = () => {
+    if (!isSubmitting) {
+      onClose();
     }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  };
 
   if (!isOpen) {
     return null;
@@ -57,6 +61,7 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setClientError(null);
+    reset();
 
     if (!currentPassword) {
       setClientError('Password lama wajib diisi.');
@@ -90,17 +95,18 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+      ref={dialogRef}
+      className="fixed inset-0 z-50 flex bg-black/40 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="change-password-title"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
-          onClose();
+          requestClose();
         }
       }}
     >
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
+      <div className="m-auto w-full max-w-md max-h-full overflow-y-auto overscroll-contain bg-white rounded-lg shadow-xl">
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
           <div className="flex items-center gap-2">
             <Key className="h-5 w-5 text-primary" aria-hidden />
@@ -111,8 +117,9 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
           <button
             type="button"
             aria-label="Tutup"
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
+            onClick={requestClose}
+            disabled={isSubmitting}
+            className="text-gray-400 hover:text-gray-600 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <X className="h-5 w-5" />
           </button>
@@ -120,7 +127,7 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
 
         <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
           {visibleError ? (
-            <div className="bg-red-50 border border-red-200 rounded-md p-3">
+            <div role="alert" className="bg-red-50 border border-red-200 rounded-md p-3">
               <p className="text-sm text-red-700">{visibleError}</p>
             </div>
           ) : null}
@@ -132,6 +139,7 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" aria-hidden />
               <input
+                ref={currentPasswordRef}
                 id="current_password"
                 type={showCurrent ? 'text' : 'password'}
                 value={currentPassword}
@@ -139,6 +147,8 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
                 className="w-full pl-9 pr-10 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
                 required
                 autoComplete="current-password"
+                aria-invalid={currentError ? true : undefined}
+                aria-describedby={currentError ? 'current_password-error' : undefined}
               />
               <button
                 type="button"
@@ -149,7 +159,11 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
                 {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            {currentError ? <p className="text-sm text-red-600 mt-1">{currentError}</p> : null}
+            {currentError ? (
+              <p id="current_password-error" className="text-sm text-red-600 mt-1">
+                {currentError}
+              </p>
+            ) : null}
           </div>
 
           <div>
@@ -167,6 +181,8 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
                 required
                 minLength={PASSWORD_MIN_LENGTH}
                 autoComplete="new-password"
+                aria-invalid={passwordError ? true : undefined}
+                aria-describedby={passwordError ? 'new_password-error' : undefined}
               />
               <button
                 type="button"
@@ -177,7 +193,11 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
                 {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            {passwordError ? <p className="text-sm text-red-600 mt-1">{passwordError}</p> : null}
+            {passwordError ? (
+              <p id="new_password-error" className="text-sm text-red-600 mt-1">
+                {passwordError}
+              </p>
+            ) : null}
           </div>
 
           <div>
@@ -210,8 +230,9 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
           <div className="flex justify-end gap-3 pt-2">
             <button
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors duration-200"
+              onClick={requestClose}
+              disabled={isSubmitting}
+              className="px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               Batal
             </button>
