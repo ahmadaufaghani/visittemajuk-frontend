@@ -9,11 +9,14 @@ import {
 import { storageUrl } from '../../../utils/storageUrl';
 import { ApiError } from '../../../lib/api';
 import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
+import { normalizeValidationErrors } from '../../../utils/siteSettingsHelpers';
 import { Save, ArrowLeft, Upload, AlertCircle, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const LIST_PATH = '/admin/photo-spots/photography-tips';
 const VALID_ID_PATTERN = /^[1-9]\d*$/;
+
+const VALIDATION_FALLBACK_MESSAGE = 'Periksa kembali input yang bermasalah.';
 
 const FORM_FIELDS = ['title', 'description', 'order', 'image'] as const;
 type FormField = (typeof FORM_FIELDS)[number];
@@ -28,14 +31,11 @@ function splitValidationErrors(errors: Record<string, string[]> | undefined) {
   const fieldErrors: FieldErrors = {};
   const otherMessages: string[] = [];
 
-  Object.entries(errors ?? {}).forEach(([key, messages]) => {
-    const list = Array.isArray(messages) ? messages : [String(messages)];
-    if (list.length === 0) return;
-
+  Object.entries(normalizeValidationErrors(errors)).forEach(([key, messages]) => {
     if (isFormField(key)) {
-      fieldErrors[key] = list;
+      fieldErrors[key] = messages;
     } else {
-      otherMessages.push(...list);
+      otherMessages.push(...messages);
     }
   });
 
@@ -52,8 +52,8 @@ const FieldError: React.FC<{ messages?: string[] }> = ({ messages }) => {
 
   return (
     <div className="mt-1 space-y-0.5">
-      {messages.map((message) => (
-        <p key={message} className="text-sm text-red-600">
+      {messages.map((message, index) => (
+        <p key={`${message}-${index}`} className="text-sm text-red-600">
           {message}
         </p>
       ))}
@@ -67,6 +67,12 @@ const PhotographyTipForm: React.FC = () => {
   const isEdit = id !== undefined;
   const { token } = useAuth();
   const handleApiError = useApiErrorHandler();
+  // The handler's identity follows navigate(); keep it out of the load effect's deps
+  // so it cannot re-run (and reset the form) on its own.
+  const handleApiErrorRef = useRef(handleApiError);
+  useEffect(() => {
+    handleApiErrorRef.current = handleApiError;
+  }, [handleApiError]);
 
   const [loadStatus, setLoadStatus] = useState<LoadStatus>(isEdit ? 'loading' : 'loaded');
   const [reloadKey, setReloadKey] = useState(0);
@@ -105,8 +111,6 @@ const PhotographyTipForm: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    let isActive = true;
-
     setTitle('');
     setDescription('');
     setOrder('0');
@@ -118,26 +122,20 @@ const PhotographyTipForm: React.FC = () => {
 
     if (!isEdit) {
       setLoadStatus('loaded');
-      return () => {
-        isActive = false;
-      };
+      return undefined;
     }
 
     if (!id || !VALID_ID_PATTERN.test(id)) {
       setLoadStatus('not-found');
-      return () => {
-        isActive = false;
-      };
+      return undefined;
     }
 
     setLoadStatus('loading');
 
-    if (!token) {
-      return () => {
-        isActive = false;
-      };
-    }
+    // ProtectedRoute guarantees a token on admin routes; wait for it otherwise.
+    if (!token) return undefined;
 
+    let isActive = true;
     const tipId = Number(id);
 
     const loadTip = async () => {
@@ -159,7 +157,7 @@ const PhotographyTipForm: React.FC = () => {
       } catch (caught) {
         if (!isActive) return;
 
-        handleApiError(caught);
+        handleApiErrorRef.current(caught);
         if (!(caught instanceof ApiError && caught.status === 401)) {
           setLoadStatus('error');
         }
@@ -171,7 +169,7 @@ const PhotographyTipForm: React.FC = () => {
     return () => {
       isActive = false;
     };
-  }, [id, isEdit, token, reloadKey, handleApiError, replaceLocalPreview]);
+  }, [id, isEdit, token, reloadKey, replaceLocalPreview]);
 
   const clearFieldError = (field: FormField) => {
     setFieldErrors((prev) => {
@@ -223,14 +221,15 @@ const PhotographyTipForm: React.FC = () => {
       if (caught instanceof ApiError && caught.status === 422) {
         const { fieldErrors: nextFieldErrors, otherMessages } = splitValidationErrors(caught.errors);
         const hasFieldErrors = Object.keys(nextFieldErrors).length > 0;
+        const summary = caught.message || VALIDATION_FALLBACK_MESSAGE;
 
         setFieldErrors(nextFieldErrors);
         if (otherMessages.length > 0) {
           setFormError(otherMessages.join(' '));
         } else if (!hasFieldErrors) {
-          setFormError(caught.message || 'Periksa kembali input yang bermasalah.');
+          setFormError(summary);
         }
-        toast.error(caught.message || 'Periksa kembali input yang bermasalah.');
+        toast.error(summary);
         return;
       }
 
