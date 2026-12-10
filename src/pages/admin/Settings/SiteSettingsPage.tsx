@@ -234,6 +234,9 @@ const SiteSettingsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<SiteSettingsTabKey>('home');
   const [isSaving, setIsSaving] = useState(false);
   const [isSocialSaving, setIsSocialSaving] = useState(false);
+  const isSavingRef = useRef(false);
+  const isSocialSavingRef = useRef(false);
+  const deletingSocialIdsRef = useRef<Set<number>>(new Set());
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [baseline, setBaseline] = useState<{
     source: SiteSettingsMap;
@@ -474,6 +477,9 @@ const SiteSettingsPage: React.FC = () => {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (isSavingRef.current) {
+      return;
+    }
     if (isLoading || settingsError) {
       return;
     }
@@ -492,6 +498,7 @@ const SiteSettingsPage: React.FC = () => {
     }
 
     setFieldErrors({});
+    isSavingRef.current = true;
     setIsSaving(true);
     try {
       const payload: Record<string, unknown> = {
@@ -546,6 +553,7 @@ const SiteSettingsPage: React.FC = () => {
         toast.error(message);
       }
     } finally {
+      isSavingRef.current = false;
       setIsSaving(false);
     }
   };
@@ -648,7 +656,9 @@ const SiteSettingsPage: React.FC = () => {
 
   const handleSocialSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (isSocialSaving) return;
+    if (isSocialSavingRef.current) {
+      return;
+    }
     if (!token) {
       toast.error('Sesi admin tidak valid. Silakan login ulang.');
       return;
@@ -667,6 +677,7 @@ const SiteSettingsPage: React.FC = () => {
       order: Number(socialForm.order) || 0,
     };
 
+    isSocialSavingRef.current = true;
     setIsSocialSaving(true);
     try {
       if (editingSocialId !== null) {
@@ -698,11 +709,15 @@ const SiteSettingsPage: React.FC = () => {
         setSocialFormError(msg);
       }
     } finally {
+      isSocialSavingRef.current = false;
       setIsSocialSaving(false);
     }
   };
 
-  const handleSocialDelete = async (id: number) => {
+  const handleSocialDelete = (id: number) => {
+    if (deletingSocialIdsRef.current.has(id)) {
+      return;
+    }
     if (!token) {
       toast.error('Sesi admin tidak valid. Silakan login ulang.');
       return;
@@ -711,12 +726,18 @@ const SiteSettingsPage: React.FC = () => {
       title: 'Hapus Media Sosial',
       message: 'Hapus tautan media sosial ini?',
       onConfirm: async () => {
+        if (deletingSocialIdsRef.current.has(id)) {
+          return;
+        }
+        deletingSocialIdsRef.current.add(id);
         try {
           await deleteFooterSocial(id, token);
           toast.success('Media sosial berhasil dihapus.');
           await reloadSocials();
         } catch (caught) {
           toast.error(caught instanceof Error ? caught.message : 'Gagal menghapus.');
+        } finally {
+          deletingSocialIdsRef.current.delete(id);
         }
       },
     });

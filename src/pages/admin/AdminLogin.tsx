@@ -12,6 +12,7 @@ const AdminLogin: React.FC = () => {
   const [retryAfter, setRetryAfter] = useState<number | null>(null);
   const { login, isAuthenticated, isLoading } = useAuth();
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const isSubmittingRef = useRef(false);
 
   useEffect(() => {
     if (retryAfter === null || retryAfter <= 0) {
@@ -57,8 +58,12 @@ const AdminLogin: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current || (retryAfter !== null && retryAfter > 0)) {
+      return;
+    }
     setError('');
     setRetryAfter(null);
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
 
     try {
@@ -83,6 +88,7 @@ const AdminLogin: React.FC = () => {
 
       setError('Terjadi kesalahan saat login. Silakan coba lagi.');
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
