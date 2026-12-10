@@ -13,8 +13,9 @@ const LOCAL_ASSET = /^\/(?:images|assets)\//;
  * (`''` when storage is served from the app origin). Pure, so Node tests can
  * import it.
  *
- * - Empty or blank strings and non-string values (`null`, `undefined`, `File`)
- *   resolve to `FALLBACK_IMAGE`. A `File` never gets an object URL here.
+ * - Empty or blank strings, a bare storage prefix, and non-string values
+ *   (`null`, `undefined`, `File`) resolve to `FALLBACK_IMAGE`. A `File` never
+ *   gets an object URL here.
  * - http(s), protocol-relative, `blob:` and `data:` URLs and frontend assets
  *   under `/images/` or `/assets/` are returned as they are.
  * - Any other path gets exactly one `<origin>/storage/` prefix, after an
@@ -22,7 +23,10 @@ const LOCAL_ASSET = /^\/(?:images|assets)\//;
  *
  * Resolving a result again returns the same value.
  */
-export function resolveStorageUrl(path: unknown, origin: string): string {
+export function resolveStorageUrl(
+  path: string | File | null | undefined,
+  origin: string,
+): string {
   if (typeof path !== 'string') {
     return FALLBACK_IMAGE;
   }
@@ -36,6 +40,10 @@ export function resolveStorageUrl(path: unknown, origin: string): string {
     return value;
   }
 
-  const normalized = value.replace(/^\/+/, '').replace(/^storage\/+/, '');
+  const normalized = value.replace(/^\/+/, '').replace(/^storage(?:\/+|$)/, '');
+  if (normalized === '') {
+    return FALLBACK_IMAGE;
+  }
+
   return `${origin}/storage/${normalized}`;
 }
