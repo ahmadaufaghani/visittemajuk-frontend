@@ -11,7 +11,6 @@ import type { DestinationPayload, DestinationGalleryImage } from '../../../types
 import { storageUrl } from '../../../utils/storageUrl';
 import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
 import { useObjectUrl } from '../../../hooks/useObjectUrl';
-import { splitAt } from '../../../utils/objectUrl';
 import { Save, ArrowLeft, Plus, X, Upload, ImagePlus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -221,12 +220,12 @@ const DestinationForm: React.FC = () => {
 
   const removeGalleryFile = (index: number) => {
     // Revoke outside the updater: StrictMode runs updaters twice.
-    const { removed } = splitAt(galleryPreviews, index);
+    const removed = galleryPreviews[index];
     if (removed) {
       URL.revokeObjectURL(removed);
     }
-    setGalleryFiles((prev) => splitAt(prev, index).rest);
-    setGalleryPreviews((prev) => splitAt(prev, index).rest);
+    setGalleryFiles((prev) => prev.filter((_, i) => i !== index));
+    setGalleryPreviews((prev) => prev.filter((_, i) => i !== index));
   };
 
   const removeExistingGallery = (galleryId: number) => {

@@ -1,4 +1,4 @@
-// DOM-free helpers behind useObjectUrl and the gallery previews.
+// DOM-free helper behind useObjectUrl.
 
 export interface ObjectUrlEntry<T> {
   source: T;
@@ -15,18 +15,4 @@ export function objectUrlForSource<T>(entry: ObjectUrlEntry<T> | null, source: T
     return null;
   }
   return entry.url;
-}
-
-/**
- * Splits `items` into the element at `index` and the remaining elements,
- * without mutating the input. An out-of-range index removes nothing.
- */
-export function splitAt<T>(items: readonly T[], index: number): { removed: T | undefined; rest: T[] } {
-  if (index < 0 || index >= items.length) {
-    return { removed: undefined, rest: [...items] };
-  }
-  return {
-    removed: items[index],
-    rest: items.filter((_, i) => i !== index),
-  };
 }
