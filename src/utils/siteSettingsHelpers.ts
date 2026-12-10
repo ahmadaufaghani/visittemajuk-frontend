@@ -1,4 +1,10 @@
-import type { SiteSectionTitles, SiteTransportCta } from '../types/siteSettings';
+import type {
+  SiteFeature,
+  SiteSectionTitles,
+  SiteSettingsMap,
+  SiteTransportCta,
+} from '../types/siteSettings';
+import type { FooterSocialPlatform } from '../types/footerSocial';
 
 export type SiteSettingsTabKey = 'home' | 'footer';
 
@@ -229,4 +235,310 @@ export function buildSectionTitlesPayload(
     photo_spots: toNullableText(values.photo_spots),
     testimonials: toNullableText(values.testimonials),
   };
+}
+
+export const MAX_IMAGE_BYTES = 1024 * 1024;
+
+export const ALLOWED_IMAGE_TYPES: ReadonlySet<string> = new Set([
+  'image/jpeg',
+  'image/webp',
+]);
+
+export const FEATURE_ICON_LABELS: Readonly<Record<string, string>> = {
+  Map: 'Peta',
+  MapPin: 'Lokasi',
+  Utensils: 'Kuliner',
+  Camera: 'Kamera',
+  Compass: 'Kompas',
+  Bus: 'Transportasi',
+  Bed: 'Penginapan',
+};
+
+export const SOCIAL_PLATFORM_LABELS: Readonly<Record<FooterSocialPlatform, string>> = {
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  twitter: 'Twitter / X',
+  tiktok: 'TikTok',
+  youtube: 'YouTube',
+  threads: 'Threads',
+  other: 'Lainnya',
+};
+
+export function getFeatureIconLabel(iconName: string): string {
+  if (Object.prototype.hasOwnProperty.call(FEATURE_ICON_LABELS, iconName)) {
+    return FEATURE_ICON_LABELS[iconName];
+  }
+  return iconName;
+}
+
+export function getSocialPlatformLabel(platform: string): string {
+  if (Object.prototype.hasOwnProperty.call(SOCIAL_PLATFORM_LABELS, platform)) {
+    return SOCIAL_PLATFORM_LABELS[platform as FooterSocialPlatform];
+  }
+  return platform;
+}
+
+export interface NormalizedSiteFeature {
+  title: string;
+  body: string;
+  icon: string;
+}
+
+export interface SiteSettingsSnapshot {
+  heroTitle: string;
+  heroSubtitle: string;
+  heroButtonText: string;
+  heroButtonLink: string;
+  introTitle: string;
+  introBody: string;
+  sectionTitles: SectionTitleFormValues;
+  features: NormalizedSiteFeature[];
+  ctaTitle: string;
+  ctaBody: string;
+  ctaButtonText: string;
+  ctaButtonLink: string;
+  brandText: string;
+  brandTagline: string;
+  contactAddress: string;
+  contactPhone: string;
+  contactEmail: string;
+}
+
+export interface SiteSettingsFormSnapshotInput
+  extends Omit<SiteSettingsSnapshot, 'features'> {
+  features: readonly SiteFeature[];
+}
+
+function normalizeSnapshotText(value: string | null | undefined): string {
+  return value ?? '';
+}
+
+function normalizeFeatureItem(feature: SiteFeature): NormalizedSiteFeature {
+  return {
+    title: normalizeSnapshotText(feature.title),
+    body: normalizeSnapshotText(feature.body),
+    icon: normalizeSnapshotText(feature.icon),
+  };
+}
+
+export function buildSettingsSnapshotFromSettings(
+  settings: SiteSettingsMap,
+): SiteSettingsSnapshot {
+  const hero = settings['home.hero'];
+  const intro = settings['home.intro'];
+  const titles = settings['home.section_titles'];
+  const cta = settings['home.transport_cta'];
+  const brand = settings['footer.brand'];
+  const contact = settings['footer.contact'];
+
+  return {
+    heroTitle: normalizeSnapshotText(hero?.title),
+    heroSubtitle: normalizeSnapshotText(hero?.subtitle),
+    heroButtonText: normalizeSnapshotText(hero?.button_text),
+    heroButtonLink: normalizeSnapshotText(hero?.button_link),
+    introTitle: normalizeSnapshotText(intro?.title),
+    introBody: normalizeSnapshotText(intro?.body),
+    sectionTitles: {
+      features: normalizeSnapshotText(titles?.features),
+      destinations: normalizeSnapshotText(titles?.destinations),
+      accommodations: normalizeSnapshotText(titles?.accommodations),
+      photo_spots: normalizeSnapshotText(titles?.photo_spots),
+      testimonials: normalizeSnapshotText(titles?.testimonials),
+    },
+    features: (settings['home.features'] ?? []).map(normalizeFeatureItem),
+    ctaTitle: normalizeSnapshotText(cta?.title),
+    ctaBody: normalizeSnapshotText(cta?.body),
+    ctaButtonText: normalizeSnapshotText(cta?.button_text),
+    ctaButtonLink: normalizeSnapshotText(cta?.button_link),
+    brandText: normalizeSnapshotText(brand?.brand_text),
+    brandTagline: normalizeSnapshotText(brand?.tagline),
+    contactAddress: normalizeSnapshotText(contact?.address),
+    contactPhone: normalizeSnapshotText(contact?.phone),
+    contactEmail: normalizeSnapshotText(contact?.email),
+  };
+}
+
+export function buildSettingsSnapshotFromForm(
+  values: SiteSettingsFormSnapshotInput,
+): SiteSettingsSnapshot {
+  return {
+    heroTitle: normalizeSnapshotText(values.heroTitle),
+    heroSubtitle: normalizeSnapshotText(values.heroSubtitle),
+    heroButtonText: normalizeSnapshotText(values.heroButtonText),
+    heroButtonLink: normalizeSnapshotText(values.heroButtonLink),
+    introTitle: normalizeSnapshotText(values.introTitle),
+    introBody: normalizeSnapshotText(values.introBody),
+    sectionTitles: {
+      features: normalizeSnapshotText(values.sectionTitles.features),
+      destinations: normalizeSnapshotText(values.sectionTitles.destinations),
+      accommodations: normalizeSnapshotText(values.sectionTitles.accommodations),
+      photo_spots: normalizeSnapshotText(values.sectionTitles.photo_spots),
+      testimonials: normalizeSnapshotText(values.sectionTitles.testimonials),
+    },
+    features: values.features.map(normalizeFeatureItem),
+    ctaTitle: normalizeSnapshotText(values.ctaTitle),
+    ctaBody: normalizeSnapshotText(values.ctaBody),
+    ctaButtonText: normalizeSnapshotText(values.ctaButtonText),
+    ctaButtonLink: normalizeSnapshotText(values.ctaButtonLink),
+    brandText: normalizeSnapshotText(values.brandText),
+    brandTagline: normalizeSnapshotText(values.brandTagline),
+    contactAddress: normalizeSnapshotText(values.contactAddress),
+    contactPhone: normalizeSnapshotText(values.contactPhone),
+    contactEmail: normalizeSnapshotText(values.contactEmail),
+  };
+}
+
+const SCALAR_SNAPSHOT_KEYS = [
+  'heroTitle',
+  'heroSubtitle',
+  'heroButtonText',
+  'heroButtonLink',
+  'introTitle',
+  'introBody',
+  'ctaTitle',
+  'ctaBody',
+  'ctaButtonText',
+  'ctaButtonLink',
+  'brandText',
+  'brandTagline',
+  'contactAddress',
+  'contactPhone',
+  'contactEmail',
+] as const;
+
+const SECTION_TITLE_KEYS: readonly HomeSectionTitleKey[] = [
+  'features',
+  'destinations',
+  'accommodations',
+  'photo_spots',
+  'testimonials',
+];
+
+export function isSiteSettingsDirty(
+  baseline: SiteSettingsSnapshot | null,
+  current: SiteSettingsSnapshot,
+  hasPendingImages: boolean,
+): boolean {
+  if (!baseline) {
+    return false;
+  }
+  if (hasPendingImages) {
+    return true;
+  }
+
+  for (const key of SCALAR_SNAPSHOT_KEYS) {
+    if (baseline[key] !== current[key]) {
+      return true;
+    }
+  }
+
+  for (const key of SECTION_TITLE_KEYS) {
+    if (baseline.sectionTitles[key] !== current.sectionTitles[key]) {
+      return true;
+    }
+  }
+
+  if (baseline.features.length !== current.features.length) {
+    return true;
+  }
+
+  for (let i = 0; i < baseline.features.length; i += 1) {
+    const baseItem = baseline.features[i];
+    const currItem = current.features[i];
+    if (
+      baseItem.title !== currItem.title ||
+      baseItem.body !== currItem.body ||
+      baseItem.icon !== currItem.icon
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+const EMAIL_LOCAL_PART_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+$/;
+const EMAIL_DOMAIN_LABEL_REGEX = /^[a-zA-Z0-9-]+$/;
+
+export function isValidEmailFormat(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 255 || /\s/.test(trimmed)) {
+    return false;
+  }
+
+  const parts = trimmed.split('@');
+  if (parts.length !== 2) {
+    return false;
+  }
+
+  const [local, domain] = parts;
+  if (!local || !domain || local.length > 64) {
+    return false;
+  }
+  if (
+    local.startsWith('.') ||
+    local.endsWith('.') ||
+    local.includes('..') ||
+    !EMAIL_LOCAL_PART_REGEX.test(local)
+  ) {
+    return false;
+  }
+
+  const domainLabels = domain.split('.');
+  if (domainLabels.length < 2) {
+    return false;
+  }
+
+  return domainLabels.every(
+    (label) =>
+      EMAIL_DOMAIN_LABEL_REGEX.test(label) &&
+      !label.startsWith('-') &&
+      !label.endsWith('-'),
+  );
+}
+
+export function validateSiteSettingsClient(values: {
+  contactEmail: string;
+}): Record<string, string[]> {
+  const errors: Record<string, string[]> = {};
+  const trimmedEmail = values.contactEmail.trim();
+
+  if (trimmedEmail && !isValidEmailFormat(trimmedEmail)) {
+    errors['footer.contact.email'] = ['Format alamat email tidak valid.'];
+  }
+
+  return errors;
+}
+
+export function validateSiteImageFile(
+  file: Pick<File, 'type' | 'size'>,
+): string | null {
+  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+    return 'Format gambar harus JPG, JPEG, atau WebP.';
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return 'Ukuran gambar maksimal 1 MB.';
+  }
+  return null;
+}
+
+export function reorderListItem<T>(
+  items: readonly T[],
+  fromIndex: number,
+  toIndex: number,
+): T[] {
+  if (
+    fromIndex === toIndex ||
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= items.length ||
+    toIndex >= items.length
+  ) {
+    return [...items];
+  }
+
+  const next = [...items];
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved);
+  return next;
 }

@@ -1,10 +1,30 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../../contexts/authContextValue';
+import { useUnsavedChanges } from '../../../contexts/unsavedChangesContextValue';
 import { useSiteSettings } from '../../../hooks/useSiteSettings';
 import { updateSiteSettings } from '../../../services/siteSettingsApi';
 import { storageUrl } from '../../../utils/storageUrl';
 import { showConfirm } from '../../../utils/confirm';
-import { Save, Upload, Edit, Plus, Trash2, X, Map, MapPin, Utensils, Camera, Compass, Bus, Bed, AlertCircle, RefreshCw } from 'lucide-react';
+import {
+  Save,
+  Upload,
+  Edit,
+  Plus,
+  Trash2,
+  X,
+  Map,
+  MapPin,
+  Utensils,
+  Camera,
+  Compass,
+  Bus,
+  Bed,
+  AlertCircle,
+  RefreshCw,
+  ArrowUp,
+  ArrowDown,
+  ExternalLink,
+} from 'lucide-react';
 import { ApiError } from '../../../lib/api';
 import { useFooterSocials } from '../../../hooks/useFooterSocials';
 import {
@@ -17,22 +37,31 @@ import type {
   FooterSocialPayload,
   FooterSocialPlatform,
 } from '../../../types/footerSocial';
-import type { SiteFeature } from '../../../types/siteSettings';
+import type { SiteFeature, SiteSettingsMap } from '../../../types/siteSettings';
 import {
   DEFAULT_HOME_SECTION_TITLES,
   MAPPED_SETTINGS_FIELD_KEYS,
   MAPPED_SOCIAL_FIELD_KEYS,
   buildSectionTitlesPayload,
+  buildSettingsSnapshotFromForm,
+  buildSettingsSnapshotFromSettings,
   classifySettingsErrorTabs,
+  getFeatureIconLabel,
+  getSocialPlatformLabel,
+  isSiteSettingsDirty,
   normalizeValidationErrors,
   partitionValidationErrors,
   removeValidationErrorKey,
   removeValidationErrorPrefix,
+  reorderListItem,
   resolveErrorTabTarget,
   toNullableText,
+  validateSiteImageFile,
+  validateSiteSettingsClient,
   type HomeSectionTitleKey,
   type SectionTitleFormValues,
   type SettingsFieldKey,
+  type SiteSettingsSnapshot,
   type SiteSettingsTabKey,
   type SocialFieldKey,
 } from '../../../utils/siteSettingsHelpers';
@@ -122,8 +151,79 @@ function renderFieldErrors(messages?: string[]): React.ReactNode {
   );
 }
 
+type SiteImageSlot = 'hero' | 'intro' | 'cta';
+
+interface SiteImageUploadFieldProps {
+  label: string;
+  previewSrc: string;
+  previewAlt: string;
+  file: File | null;
+  inputRef: React.RefObject<HTMLInputElement>;
+  onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  onCancel: () => void;
+  errors?: string[];
+  extraHint?: string;
+}
+
+const SiteImageUploadField: React.FC<SiteImageUploadFieldProps> = ({
+  label,
+  previewSrc,
+  previewAlt,
+  file,
+  inputRef,
+  onChange,
+  onCancel,
+  errors,
+  extraHint,
+}) => (
+  <div>
+    <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+    <div className="flex flex-col md:flex-row md:items-center gap-4">
+      <img
+        src={previewSrc}
+        alt={previewAlt}
+        className="h-32 w-full md:w-56 object-cover rounded border border-gray-200"
+      />
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md cursor-pointer transition-colors">
+            <Upload className="h-4 w-4" />
+            <span>{file ? 'Ganti gambar' : 'Unggah gambar'}</span>
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/jpeg,image/webp"
+              className="hidden"
+              onChange={onChange}
+            />
+          </label>
+          {file && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 rounded-md transition-colors"
+            >
+              <X className="h-3.5 w-3.5" />
+              Batal ganti gambar
+            </button>
+          )}
+        </div>
+        {file && (
+          <p className="text-xs font-medium text-gray-700 break-all">
+            File terpilih: {file.name}
+          </p>
+        )}
+        <p className="text-xs text-gray-500">Maks 1 MB. Format: JPG, JPEG, WebP.</p>
+        {extraHint && <p className="text-xs text-gray-500">{extraHint}</p>}
+      </div>
+    </div>
+    {renderFieldErrors(errors)}
+  </div>
+);
+
 const SiteSettingsPage: React.FC = () => {
   const { token } = useAuth();
+  const { setHasUnsavedChanges } = useUnsavedChanges();
   const { settings, reload, isLoading, error: settingsError } = useSiteSettings();
   const {
     socials,
@@ -135,6 +235,14 @@ const SiteSettingsPage: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [isSocialSaving, setIsSocialSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  const [baseline, setBaseline] = useState<{
+    source: SiteSettingsMap;
+    snapshot: SiteSettingsSnapshot;
+  } | null>(null);
+
+  const heroImageInputRef = useRef<HTMLInputElement | null>(null);
+  const introImageInputRef = useRef<HTMLInputElement | null>(null);
+  const ctaImageInputRef = useRef<HTMLInputElement | null>(null);
 
   // Home fields
   const [heroTitle, setHeroTitle] = useState('');
@@ -219,13 +327,165 @@ const SiteSettingsPage: React.FC = () => {
     setContactAddress(settings['footer.contact']?.address ?? '');
     setContactPhone(settings['footer.contact']?.phone ?? '');
     setContactEmail(settings['footer.contact']?.email ?? '');
+
+    if (heroImageInputRef.current) {
+      heroImageInputRef.current.value = '';
+    }
+    if (introImageInputRef.current) {
+      introImageInputRef.current.value = '';
+    }
+    if (ctaImageInputRef.current) {
+      ctaImageInputRef.current.value = '';
+    }
+
+    setBaseline({
+      source: settings,
+      snapshot: buildSettingsSnapshotFromSettings(settings),
+    });
   }, [settings]);
+
+  const currentSnapshot = useMemo(
+    () =>
+      buildSettingsSnapshotFromForm({
+        heroTitle,
+        heroSubtitle,
+        heroButtonText,
+        heroButtonLink,
+        introTitle,
+        introBody,
+        sectionTitles,
+        features,
+        ctaTitle,
+        ctaBody,
+        ctaButtonText,
+        ctaButtonLink,
+        brandText,
+        brandTagline,
+        contactAddress,
+        contactPhone,
+        contactEmail,
+      }),
+    [
+      heroTitle,
+      heroSubtitle,
+      heroButtonText,
+      heroButtonLink,
+      introTitle,
+      introBody,
+      sectionTitles,
+      features,
+      ctaTitle,
+      ctaBody,
+      ctaButtonText,
+      ctaButtonLink,
+      brandText,
+      brandTagline,
+      contactAddress,
+      contactPhone,
+      contactEmail,
+    ],
+  );
+
+  const hasPendingImages = Boolean(heroImageFile || introImageFile || ctaImageFile);
+  const isDirty =
+    !isLoading &&
+    !settingsError &&
+    baseline !== null &&
+    baseline.source === settings &&
+    isSiteSettingsDirty(baseline.snapshot, currentSnapshot, hasPendingImages);
+
+  useEffect(() => {
+    setHasUnsavedChanges(isDirty);
+  }, [isDirty, setHasUnsavedChanges]);
+
+  useEffect(() => {
+    return () => {
+      setHasUnsavedChanges(false);
+    };
+  }, [setHasUnsavedChanges]);
+
+  useEffect(() => {
+    if (!isDirty) {
+      return;
+    }
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [isDirty]);
+
+  const getImageSlotConfig = (slot: SiteImageSlot) => {
+    switch (slot) {
+      case 'hero':
+        return {
+          fieldKey: 'home.hero.image' as SettingsFieldKey,
+          setFile: setHeroImageFile,
+          inputRef: heroImageInputRef,
+        };
+      case 'intro':
+        return {
+          fieldKey: 'home.intro.image' as SettingsFieldKey,
+          setFile: setIntroImageFile,
+          inputRef: introImageInputRef,
+        };
+      case 'cta':
+        return {
+          fieldKey: 'home.transport_cta.image' as SettingsFieldKey,
+          setFile: setCtaImageFile,
+          inputRef: ctaImageInputRef,
+        };
+    }
+  };
+
+  const handleImageFileChange = (
+    slot: SiteImageSlot,
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const selectedFile = event.target.files?.[0];
+    if (!selectedFile) {
+      return;
+    }
+
+    const { fieldKey, setFile } = getImageSlotConfig(slot);
+    const validationError = validateSiteImageFile(selectedFile);
+    if (validationError) {
+      event.target.value = '';
+      setFieldErrors((prev) => ({ ...prev, [fieldKey]: [validationError] }));
+      toast.error(validationError);
+      return;
+    }
+
+    setFile(selectedFile);
+    clearFieldError(fieldKey);
+  };
+
+  const handleCancelImageChange = (slot: SiteImageSlot) => {
+    const { fieldKey, setFile, inputRef } = getImageSlotConfig(slot);
+    setFile(null);
+    if (inputRef.current) {
+      inputRef.current.value = '';
+    }
+    clearFieldError(fieldKey);
+  };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (isLoading || settingsError) {
       return;
     }
+
+    const clientErrors = validateSiteSettingsClient({ contactEmail });
+    if (Object.keys(clientErrors).length > 0) {
+      setFieldErrors(clientErrors);
+      setActiveTab((currentTab) => resolveErrorTabTarget(currentTab, clientErrors));
+      toast.error('Periksa kembali input yang bermasalah.');
+      return;
+    }
+
     if (!token) {
       toast.error('Sesi admin tidak valid.');
       return;
@@ -358,6 +618,15 @@ const SiteSettingsPage: React.FC = () => {
     });
   };
 
+  const moveFeature = (index: number, direction: 'up' | 'down') => {
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= features.length) {
+      return;
+    }
+    setFeatures((prev) => reorderListItem(prev, index, targetIndex));
+    setFieldErrors((prev) => removeValidationErrorPrefix(prev, 'home.features'));
+  };
+
   // --- Social CRUD ---
   const openSocialForm = (social: FooterSocial | null) => {
     if (social) {
@@ -463,34 +732,45 @@ const SiteSettingsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-800">Beranda & Footer</h1>
-        <div className="inline-flex bg-white rounded-md shadow-sm border border-gray-200 p-1">
-          {(['home', 'footer'] as SiteSettingsTabKey[]).map((key) => {
-            const tabHasError = key === 'home' ? hasHomeError : hasFooterError;
-            const isActive = activeTab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setActiveTab(key)}
-                className={`inline-flex items-center gap-2 px-4 py-1.5 text-sm font-medium rounded ${
-                  isActive ? 'bg-primary text-white' : 'text-gray-700'
-                }`}
-              >
-                <span>{key === 'home' ? 'Beranda' : 'Footer & Media Sosial'}</span>
-                {tabHasError && (
-                  <span
-                    className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[11px] font-bold ${
-                      isActive ? 'bg-white text-red-600' : 'bg-red-600 text-white'
-                    }`}
-                    title="Ada kesalahan validasi pada tab ini"
-                    aria-label="Ada kesalahan validasi pada tab ini"
-                  >
-                    !
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <div className="flex items-center gap-3">
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 rounded-md shadow-sm transition-colors"
+          >
+            <ExternalLink className="h-4 w-4" />
+            <span>Lihat Situs</span>
+          </a>
+          <div className="inline-flex bg-white rounded-md shadow-sm border border-gray-200 p-1">
+            {(['home', 'footer'] as SiteSettingsTabKey[]).map((key) => {
+              const tabHasError = key === 'home' ? hasHomeError : hasFooterError;
+              const isActive = activeTab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setActiveTab(key)}
+                  className={`inline-flex items-center gap-2 px-4 py-1.5 text-sm font-medium rounded ${
+                    isActive ? 'bg-primary text-white' : 'text-gray-700'
+                  }`}
+                >
+                  <span>{key === 'home' ? 'Beranda' : 'Footer & Media Sosial'}</span>
+                  {tabHasError && (
+                    <span
+                      className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[11px] font-bold ${
+                        isActive ? 'bg-white text-red-600' : 'bg-red-600 text-white'
+                      }`}
+                      title="Ada kesalahan validasi pada tab ini"
+                      aria-label="Ada kesalahan validasi pada tab ini"
+                    >
+                      !
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -524,7 +804,20 @@ const SiteSettingsPage: React.FC = () => {
           </button>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} noValidate className="space-y-6">
+          {isDirty && (
+            <div
+              role="status"
+              className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 flex items-start gap-3"
+            >
+              <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+              <p className="text-sm text-amber-800">
+                Ada perubahan yang belum disimpan. Tekan{' '}
+                <span className="font-semibold">Simpan Pengaturan</span> untuk menerapkan perubahan pada Beranda, Brand Footer, dan Kontak Footer.
+              </p>
+            </div>
+          )}
+
           {unmappedFieldErrors.length > 0 && (
             <div
               role="alert"
@@ -607,28 +900,16 @@ const SiteSettingsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Gambar Hero</label>
-                  <div className="flex flex-col md:flex-row md:items-center gap-4">
-                    <img src={heroImagePreview} alt="Pratinjau hero"
-                      className="h-32 w-full md:w-56 object-cover rounded border border-gray-200" />
-                    <label className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md cursor-pointer transition-colors">
-                      <Upload className="h-4 w-4" />
-                      <span>{heroImageFile ? 'Ganti gambar' : 'Unggah gambar'}</span>
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/webp"
-                        className="hidden"
-                        onChange={(e) => {
-                          setHeroImageFile(e.target.files?.[0] ?? null);
-                          clearFieldError('home.hero.image');
-                        }}
-                      />
-                    </label>
-                    <p className="text-xs text-gray-500">Maks 1 MB. Format: JPG, JPEG, WebP.</p>
-                  </div>
-                  {renderFieldErrors(fieldErrors['home.hero.image'])}
-                </div>
+                <SiteImageUploadField
+                  label="Gambar Hero"
+                  previewSrc={heroImagePreview}
+                  previewAlt="Pratinjau hero"
+                  file={heroImageFile}
+                  inputRef={heroImageInputRef}
+                  onChange={(e) => handleImageFileChange('hero', e)}
+                  onCancel={() => handleCancelImageChange('hero')}
+                  errors={fieldErrors['home.hero.image']}
+                />
               </section>
 
               {/* Intro Section */}
@@ -660,36 +941,29 @@ const SiteSettingsPage: React.FC = () => {
                   />
                   {renderFieldErrors(fieldErrors['home.intro.body'])}
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Gambar Pendukung</label>
-                  <div className="flex flex-col md:flex-row md:items-center gap-4">
-                    <img src={introImagePreview} alt="Pratinjau intro"
-                      className="h-32 w-full md:w-56 object-cover rounded border border-gray-200" />
-                    <label className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md cursor-pointer transition-colors">
-                      <Upload className="h-4 w-4" />
-                      <span>{introImageFile ? 'Ganti gambar' : 'Unggah gambar'}</span>
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/webp"
-                        className="hidden"
-                        onChange={(e) => {
-                          setIntroImageFile(e.target.files?.[0] ?? null);
-                          clearFieldError('home.intro.image');
-                        }}
-                      />
-                    </label>
-                    <p className="text-xs text-gray-500">Maks 1 MB. Format: JPG, JPEG, WebP.</p>
-                  </div>
-                  {renderFieldErrors(fieldErrors['home.intro.image'])}
-                </div>
+                <SiteImageUploadField
+                  label="Gambar Pendukung"
+                  previewSrc={introImagePreview}
+                  previewAlt="Pratinjau intro"
+                  file={introImageFile}
+                  inputRef={introImageInputRef}
+                  onChange={(e) => handleImageFileChange('intro', e)}
+                  onCancel={() => handleCancelImageChange('intro')}
+                  errors={fieldErrors['home.intro.image']}
+                />
               </section>
 
               {/* Features Section - CRUD */}
               <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-semibold text-gray-800">Keunggulan Temajuk</h2>
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 className="text-lg font-semibold text-gray-800">Keunggulan Temajuk</h2>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Perubahan pada daftar keunggulan disimpan sebagai draf hingga Anda menekan "Simpan Pengaturan".
+                    </p>
+                  </div>
                   <button type="button" onClick={() => openFeatureForm(null)}
-                    className="inline-flex items-center bg-primary hover:bg-primary-dark text-white px-3 py-1.5 text-sm rounded-md transition-colors">
+                    className="inline-flex items-center shrink-0 bg-primary hover:bg-primary-dark text-white px-3 py-1.5 text-sm rounded-md transition-colors">
                     <Plus className="h-4 w-4 mr-1" /> Tambah Keunggulan
                   </button>
                 </div>
@@ -716,20 +990,43 @@ const SiteSettingsPage: React.FC = () => {
                           <p className="text-sm text-gray-600 line-clamp-2">{feature.body}</p>
                           {(() => {
                             const iconName = feature.icon ?? '';
+                            const iconLabel = getFeatureIconLabel(iconName);
                             const BadgeIcon = iconName ? ICON_COMPONENTS[iconName] : undefined;
                             if (BadgeIcon) {
                               return (
                                 <span className="inline-flex items-center gap-1 mt-1 text-xs bg-gray-100 px-2 py-0.5 rounded">
-                                  <BadgeIcon className="h-3 w-3" /> {iconName}
+                                  <BadgeIcon className="h-3 w-3" /> {iconLabel}
                                 </span>
                               );
                             }
                             return iconName ? (
-                              <span className="inline-block mt-1 text-xs bg-gray-100 px-2 py-0.5 rounded">{iconName}</span>
+                              <span className="inline-block mt-1 text-xs bg-gray-100 px-2 py-0.5 rounded">{iconLabel}</span>
                             ) : null;
                           })()}
                         </div>
-                        <div className="flex gap-2 shrink-0">
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => moveFeature(index, 'up')}
+                            disabled={index === 0}
+                            aria-label={`Pindahkan keunggulan "${feature.title || index + 1}" ke atas`}
+                            title="Naik"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                            <span>Naik</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveFeature(index, 'down')}
+                            disabled={index === features.length - 1}
+                            aria-label={`Pindahkan keunggulan "${feature.title || index + 1}" ke bawah`}
+                            title="Turun"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                            <span>Turun</span>
+                          </button>
                           <button type="button" onClick={() => openFeatureForm(index)}
                             className="text-primary hover:text-primary-dark"><Edit className="h-4 w-4" /></button>
                           <button type="button" onClick={() => deleteFeature(index)}
@@ -804,28 +1101,17 @@ const SiteSettingsPage: React.FC = () => {
                     {renderFieldErrors(fieldErrors['home.transport_cta.body'])}
                   </div>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Gambar</label>
-                  <div className="flex flex-col md:flex-row md:items-center gap-4">
-                    <img src={ctaImagePreview} alt="Pratinjau CTA"
-                      className="h-32 w-full md:w-56 object-cover rounded border border-gray-200" />
-                    <label className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md cursor-pointer transition-colors">
-                      <Upload className="h-4 w-4" />
-                      <span>{ctaImageFile ? 'Ganti gambar' : 'Unggah gambar'}</span>
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/webp"
-                        className="hidden"
-                        onChange={(e) => {
-                          setCtaImageFile(e.target.files?.[0] ?? null);
-                          clearFieldError('home.transport_cta.image');
-                        }}
-                      />
-                    </label>
-                    <p className="text-xs text-gray-500">Maks 1 MB. Format: JPG, JPEG, WebP.</p>
-                  </div>
-                  {renderFieldErrors(fieldErrors['home.transport_cta.image'])}
-                </div>
+                <SiteImageUploadField
+                  label="Gambar"
+                  previewSrc={ctaImagePreview}
+                  previewAlt="Pratinjau CTA"
+                  file={ctaImageFile}
+                  inputRef={ctaImageInputRef}
+                  onChange={(e) => handleImageFileChange('cta', e)}
+                  onCancel={() => handleCancelImageChange('cta')}
+                  errors={fieldErrors['home.transport_cta.image']}
+                  extraHint="Gambar CTA hanya ditampilkan pada layar tablet dan desktop (disembunyikan di layar mobile)."
+                />
               </section>
 
               {/* Home Section Titles */}
@@ -926,76 +1212,92 @@ const SiteSettingsPage: React.FC = () => {
                   </div>
                 </div>
               </section>
-
-              {/* Media Sosial Footer - Inline CRUD */}
-              <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-semibold text-gray-800">Media Sosial Footer</h2>
-                  <button type="button" onClick={() => openSocialForm(null)}
-                    className="inline-flex items-center bg-primary hover:bg-primary-dark text-white px-3 py-1.5 text-sm rounded-md transition-colors">
-                    <Plus className="h-4 w-4 mr-1" /> Tambah Tautan
-                  </button>
-                </div>
-
-                {socialsError && (
-                  <div className="bg-red-50 border border-red-200 rounded-md p-4 flex items-center">
-                    <svg className="h-5 w-5 text-red-600 mr-2 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span className="text-red-700 text-sm">{socialsError}</span>
-                  </div>
-                )}
-
-                {isLoadingSocials ? (
-                  <p className="text-gray-500 text-center py-4">Memuat media sosial...</p>
-                ) : socials.length === 0 ? (
-                  <p className="text-gray-500 text-center py-4">Belum ada tautan media sosial.</p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full">
-                      <thead className="bg-gray-50">
-                        <tr>
-                          <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Platform</th>
-                          <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Label</th>
-                          <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">URL</th>
-                          <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Urutan</th>
-                          <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">Aksi</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-200">
-                        {socials.map((s) => (
-                          <tr key={s.id}>
-                            <td className="px-3 py-2 text-sm font-medium text-gray-800">{s.platform}</td>
-                            <td className="px-3 py-2 text-sm text-gray-700">{s.label || '-'}</td>
-                            <td className="px-3 py-2 text-sm text-gray-700 max-w-[200px] truncate">
-                              <a href={s.url} target="_blank" rel="noopener noreferrer"
-                                className="text-primary hover:underline">{s.url}</a>
-                            </td>
-                            <td className="px-3 py-2 text-sm text-gray-700">{s.order}</td>
-                            <td className="px-3 py-2 text-sm text-right">
-                              <button type="button" onClick={() => openSocialForm(s)}
-                                className="text-primary hover:text-primary-dark mr-2"><Edit className="h-4 w-4 inline" /> Edit</button>
-                              <button type="button" onClick={() => handleSocialDelete(s.id)}
-                                className="text-red-600 hover:text-red-800"><Trash2 className="h-4 w-4 inline" /> Hapus</button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </section>
             </>
           )}
 
-          <div className="flex justify-end">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <p className="text-xs text-gray-500">
+              Tombol ini menyimpan pengaturan Beranda, Brand Footer, dan Kontak Footer.
+            </p>
             <button type="submit" disabled={isSaving}
-              className="inline-flex items-center bg-primary hover:bg-primary-dark text-white font-medium px-6 py-2 rounded-md transition-colors duration-200 disabled:opacity-60 disabled:cursor-not-allowed">
+              className="inline-flex items-center justify-center bg-primary hover:bg-primary-dark text-white font-medium px-6 py-2 rounded-md transition-colors duration-200 disabled:opacity-60 disabled:cursor-not-allowed">
               <Save className="h-4 w-4 mr-2" />
               {isSaving ? 'Menyimpan...' : 'Simpan Pengaturan'}
             </button>
           </div>
         </form>
+      )}
+
+      {activeTab === 'footer' && (
+        <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-semibold text-gray-800">Media Sosial Footer</h2>
+                <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full">
+                  Tersimpan langsung
+                </span>
+              </div>
+              <p className="text-xs text-gray-500 mt-1">
+                Penambahan, pengubahan, dan penghapusan tautan media sosial langsung tersimpan ke server tanpa perlu menekan "Simpan Pengaturan".
+              </p>
+            </div>
+            <button type="button" onClick={() => openSocialForm(null)}
+              className="inline-flex items-center shrink-0 bg-primary hover:bg-primary-dark text-white px-3 py-1.5 text-sm rounded-md transition-colors">
+              <Plus className="h-4 w-4 mr-1" /> Tambah Tautan
+            </button>
+          </div>
+
+          {socialsError && (
+            <div className="bg-red-50 border border-red-200 rounded-md p-4 flex items-center">
+              <svg className="h-5 w-5 text-red-600 mr-2 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span className="text-red-700 text-sm">{socialsError}</span>
+            </div>
+          )}
+
+          {isLoadingSocials ? (
+            <p className="text-gray-500 text-center py-4">Memuat media sosial...</p>
+          ) : socials.length === 0 ? (
+            <p className="text-gray-500 text-center py-4">Belum ada tautan media sosial.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Platform</th>
+                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Label</th>
+                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">URL</th>
+                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Urutan</th>
+                    <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200">
+                  {socials.map((s) => (
+                    <tr key={s.id}>
+                      <td className="px-3 py-2 text-sm font-medium text-gray-800">
+                        {getSocialPlatformLabel(s.platform)}
+                      </td>
+                      <td className="px-3 py-2 text-sm text-gray-700">{s.label || '-'}</td>
+                      <td className="px-3 py-2 text-sm text-gray-700 max-w-[200px] truncate">
+                        <a href={s.url} target="_blank" rel="noopener noreferrer"
+                          className="text-primary hover:underline">{s.url}</a>
+                      </td>
+                      <td className="px-3 py-2 text-sm text-gray-700">{s.order}</td>
+                      <td className="px-3 py-2 text-sm text-right">
+                        <button type="button" onClick={() => openSocialForm(s)}
+                          className="text-primary hover:text-primary-dark mr-2"><Edit className="h-4 w-4 inline" /> Edit</button>
+                        <button type="button" onClick={() => handleSocialDelete(s.id)}
+                          className="text-red-600 hover:text-red-800"><Trash2 className="h-4 w-4 inline" /> Hapus</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
 
       {/* Feature Form Modal */}
@@ -1024,10 +1326,13 @@ const SiteSettingsPage: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Ikon</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Ikon: <span className="font-normal text-gray-600">{getFeatureIconLabel(featureForm.icon)}</span>
+                </label>
                 <div className="grid grid-cols-7 gap-2">
                   {FEATURE_ICONS.map((iconName) => {
                     const Icon = ICON_COMPONENTS[iconName];
+                    const iconLabel = getFeatureIconLabel(iconName);
                     const isSelected = featureForm.icon === iconName;
                     return (
                       <button
@@ -1039,9 +1344,10 @@ const SiteSettingsPage: React.FC = () => {
                             ? 'border-primary bg-primary/10 text-primary'
                             : 'border-gray-200 text-gray-500 hover:border-gray-300 hover:bg-gray-50'
                         }`}
-                        title={iconName}
+                        title={iconLabel}
+                        aria-label={iconLabel}
                       >
-                        {Icon ? <Icon className="h-5 w-5" /> : <span className="text-xs">{iconName}</span>}
+                        {Icon ? <Icon className="h-5 w-5" /> : <span className="text-xs">{iconLabel}</span>}
                       </button>
                     );
                   })}
@@ -1051,7 +1357,7 @@ const SiteSettingsPage: React.FC = () => {
                 <button type="button" onClick={() => setIsFeatureFormOpen(false)}
                   className="px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50">Batal</button>
                 <button type="button" onClick={saveFeature}
-                  className="px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-md">Simpan</button>
+                  className="px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-md">Simpan ke Draf</button>
               </div>
             </div>
           </div>
@@ -1087,7 +1393,7 @@ const SiteSettingsPage: React.FC = () => {
                   className={getFieldClassName(Boolean(socialFieldErrors.platform))}
                 >
                   {SOCIAL_PLATFORMS.map((p) => (
-                    <option key={p} value={p}>{p}</option>
+                    <option key={p} value={p}>{getSocialPlatformLabel(p)}</option>
                   ))}
                 </select>
                 {renderFieldErrors(socialFieldErrors.platform)}

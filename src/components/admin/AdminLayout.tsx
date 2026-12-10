@@ -1,6 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, Outlet } from 'react-router-dom';
+import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../../contexts/authContextValue';
+import { useUnsavedChanges } from '../../contexts/unsavedChangesContextValue';
+import { showConfirm } from '../../utils/confirm';
+import {
+  isPrimaryNavigationClick,
+  shouldInterceptNavigationClick,
+} from '../../utils/unsavedChanges';
 import {
   MapPin,
   Bed,
@@ -21,7 +27,9 @@ import ChangePasswordModal from './ChangePasswordModal';
 
 const AdminLayout: React.FC = () => {
   const { user, logout } = useAuth();
+  const { hasUnsavedChanges, setHasUnsavedChanges } = useUnsavedChanges();
   const location = useLocation();
+  const navigate = useNavigate();
   const [idOpenedSubMenu, setIdOpenedSubMenu] = useState<number>(0);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isHeightShrinked, setIsHeightShrinked] = useState<boolean>(false);
@@ -32,6 +40,69 @@ const AdminLayout: React.FC = () => {
       return location.pathname === path;
     }
     return location.pathname === path || location.pathname.startsWith(`${path}/`);
+  };
+
+  const handleNavigationClick = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+    targetPath: string,
+    afterNavigate?: () => void,
+  ) => {
+    const closeSidebar = () => {
+      overlay.changeStatusSideBarMobile(false);
+      overlay.changeStatus(false);
+      afterNavigate?.();
+    };
+
+    if (
+      !shouldInterceptNavigationClick({
+        hasUnsavedChanges,
+        currentPathname: location.pathname,
+        targetPathname: targetPath,
+        button: event.button,
+        metaKey: event.metaKey,
+        ctrlKey: event.ctrlKey,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+      })
+    ) {
+      if (isPrimaryNavigationClick(event)) {
+        closeSidebar();
+      }
+      return;
+    }
+
+    event.preventDefault();
+    showConfirm({
+      title: 'Perubahan Belum Disimpan',
+      message:
+        'Ada perubahan yang belum disimpan. Tinggalkan halaman ini? Perubahan yang belum disimpan akan hilang.',
+      confirmText: 'Tinggalkan',
+      cancelText: 'Batal',
+      onConfirm: () => {
+        setHasUnsavedChanges(false);
+        closeSidebar();
+        navigate(targetPath);
+      },
+    });
+  };
+
+  const handleLogoutClick = () => {
+    if (!hasUnsavedChanges) {
+      logout();
+      return;
+    }
+
+    showConfirm({
+      title: 'Perubahan Belum Disimpan',
+      message:
+        'Ada perubahan yang belum disimpan. Tetap keluar? Perubahan yang belum disimpan akan hilang.',
+      confirmText: 'Keluar',
+      cancelText: 'Batal',
+      onConfirm: () => {
+        setHasUnsavedChanges(false);
+        logout();
+      },
+    });
   };
 
   const menuItems = useMemo(() => [
@@ -146,10 +217,8 @@ const AdminLayout: React.FC = () => {
                 }`}
               >
                 <Link
-                  onClick={() => {
-                    overlay.changeStatusSideBarMobile(false);
-                    overlay.changeStatus(false);
-                    setIdOpenedSubMenu(0);
+                  onClick={(event) => {
+                    handleNavigationClick(event, item.path, () => setIdOpenedSubMenu(0));
                   }}
                   to={item.path}
                   className="flex items-center font-medium mb-2"
@@ -178,9 +247,8 @@ const AdminLayout: React.FC = () => {
                       }`}
                     >
                       <Link
-                        onClick={() => {
-                          overlay.changeStatusSideBarMobile(false);
-                          overlay.changeStatus(false);
+                        onClick={(event) => {
+                          handleNavigationClick(event, item.path + childItem.path);
                         }}
                         to={item.path + childItem.path}
                         className="flex items-center gap-4 font-medium text-sm mb-2"
@@ -212,7 +280,7 @@ const AdminLayout: React.FC = () => {
                 <KeyRound className="h-5 w-5" />
               </button>
               <button
-                onClick={logout}
+                onClick={handleLogoutClick}
                 className="p-2 text-gray-600 hover:text-red-600 transition-colors duration-200"
                 title="Logout"
                 aria-label="Logout"

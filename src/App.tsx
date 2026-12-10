@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './contexts/AuthContext';
 import { OverlayProvider } from './contexts/OverlayContext';
+import { UnsavedChangesProvider } from './contexts/UnsavedChangesContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ProtectedRoute from './components/admin/ProtectedRoute';
@@ -73,7 +74,9 @@ function App() {
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/admin/*" element={
             <ProtectedRoute>
-              <AdminLayout />
+              <UnsavedChangesProvider>
+                <AdminLayout />
+              </UnsavedChangesProvider>
             </ProtectedRoute>
           }>
             <Route index element={<DestinationList />} />
