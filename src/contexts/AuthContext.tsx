@@ -35,21 +35,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // the token changes is compared with the current token, not the one from the last render.
   const tokenRef = useRef<string | null>(null);
 
+  const setActiveToken = useCallback((nextToken: string | null) => {
+    tokenRef.current = nextToken;
+    setToken(nextToken);
+  }, []);
+
   const clearSession = useCallback(() => {
-    tokenRef.current = null;
-    setToken(null);
+    setActiveToken(null);
     setUser(null);
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     localStorage.removeItem(USER_STORAGE_KEY);
-  }, []);
+  }, [setActiveToken]);
 
   const updateSession = useCallback((auth: AuthPayload) => {
-    tokenRef.current = auth.token;
+    setActiveToken(auth.token);
     setUser(auth.user);
-    setToken(auth.token);
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(auth.user));
     localStorage.setItem(TOKEN_STORAGE_KEY, auth.token);
-  }, []);
+  }, [setActiveToken]);
 
   useEffect(
     () =>
@@ -69,8 +72,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    tokenRef.current = savedToken;
-    setToken(savedToken);
+    setActiveToken(savedToken);
     setUser(storedUser());
 
     getCurrentUser(savedToken)
@@ -88,7 +90,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       })
       .finally(() => setIsLoading(false));
-  }, [clearSession]);
+  }, [clearSession, setActiveToken]);
 
   const login = async (username: string, password: string): Promise<boolean> => {
     try {
