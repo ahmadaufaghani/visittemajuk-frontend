@@ -53,15 +53,15 @@ const Footer: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           <div>
             <div className="flex items-center mb-4">
-              <MapPin className="h-6 w-6 text-accent" />
+              <MapPin className="h-6 w-6 shrink-0 text-accent" />
               <span className="ml-2 text-xl font-bold text-white font-heading">
                 {brandText}
               </span>
             </div>
-            <p className="text-gray-300 mb-4">{tagline}</p>
+            <p className="text-gray-300">{tagline}</p>
 
-            {!isLoadingSocials && safeSocials.length > 0 ? (
-              <div className="flex space-x-4 flex-wrap gap-y-2">
+            {!isLoadingSocials && safeSocials.length > 0 && (
+              <div className="mt-4 flex flex-wrap gap-4">
                 {safeSocials.map((social) => {
                   const Icon = platformIcons[social.platform] ?? AtSign;
                   return (
@@ -77,12 +77,6 @@ const Footer: React.FC = () => {
                     </a>
                   );
                 })}
-              </div>
-            ) : (
-              <div className="flex space-x-4" aria-hidden="true">
-                <Instagram className="h-6 w-6 text-gray-400 opacity-50" />
-                <Facebook className="h-6 w-6 text-gray-400 opacity-50" />
-                <Twitter className="h-6 w-6 text-gray-400 opacity-50" />
               </div>
             )}
           </div>
@@ -107,15 +101,15 @@ const Footer: React.FC = () => {
             <h3 className="text-lg font-semibold mb-4 text-accent">Kontak Kami</h3>
             <div className="space-y-3">
               <div className="flex items-start">
-                <MapPin className="h-5 w-5 text-accent mr-2 mt-1" />
+                <MapPin className="h-5 w-5 shrink-0 text-accent mr-2 mt-1" />
                 <p className="text-gray-300">{address}</p>
               </div>
               <div className="flex items-center">
-                <Phone className="h-5 w-5 text-accent mr-2" />
+                <Phone className="h-5 w-5 shrink-0 text-accent mr-2" />
                 <p className="text-gray-300">{phone}</p>
               </div>
               <div className="flex items-center">
-                <Mail className="h-5 w-5 text-accent mr-2" />
+                <Mail className="h-5 w-5 shrink-0 text-accent mr-2" />
                 <p className="text-gray-300">{email}</p>
               </div>
             </div>
@@ -123,7 +117,7 @@ const Footer: React.FC = () => {
         </div>
 
         <div className="border-t border-gray-700 mt-8 pt-8 text-center text-gray-300">
-          <p>&copy; {new Date().getFullYear()} Visit Temajuk. Hak Cipta Dilindungi.</p>
+          <p>&copy; {new Date().getFullYear()} {brandText}. Hak Cipta Dilindungi.</p>
         </div>
       </div>
     </footer>
