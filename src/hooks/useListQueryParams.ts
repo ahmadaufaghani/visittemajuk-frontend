@@ -169,6 +169,10 @@ interface ListQueryStatus<K extends string> {
  * decides them is known. `isSettled` is false while the shown data does not yet
  * belong to the URL's query or a correction is about to be written, so pages
  * keep showing their loading state instead of a stale or out-of-range result.
+ *
+ * The data hook must receive exactly `search`, `page`, and `filters` from the
+ * list query: if those change without changing the data hook's params, it
+ * never reloads and `isSettled` stays false.
  */
 export function useListQueryCorrection<K extends string>(
   listQuery: ListQuery<K>,
