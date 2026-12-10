@@ -54,7 +54,7 @@ const AdminLogin: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmittingRef.current || retryDeadline !== null) {
+    if (isSubmittingRef.current || isCountingDown) {
       return;
     }
     setError('');
