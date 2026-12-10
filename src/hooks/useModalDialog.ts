@@ -48,8 +48,10 @@ interface UseModalDialogOptions {
  *
  * When `isOpen` turns false or the component unmounts, the scroll lock is
  * released and focus returns to the remembered element if it is still in the
- * document, without scrolling the page. `onClose` and `isCloseBlocked` may change on every render without
- * re-running any of this.
+ * document, without scrolling the page.
+ *
+ * `onClose`, `isCloseBlocked`, and `initialFocusRef` are read through refs, so
+ * they may change on every render without re-running any of this.
  */
 export function useModalDialog<T extends HTMLElement = HTMLDivElement>({
   isOpen,
@@ -60,12 +62,12 @@ export function useModalDialog<T extends HTMLElement = HTMLDivElement>({
   const containerRef = useRef<T>(null);
   const onCloseRef = useRef(onClose);
   const isCloseBlockedRef = useRef(isCloseBlocked);
-  const initialFocusRefRef = useRef(initialFocusRef);
+  const latestInitialFocusRef = useRef(initialFocusRef);
 
   useLayoutEffect(() => {
     onCloseRef.current = onClose;
     isCloseBlockedRef.current = isCloseBlocked;
-    initialFocusRefRef.current = initialFocusRef;
+    latestInitialFocusRef.current = initialFocusRef;
   });
 
   useEffect(() => {
@@ -78,7 +80,7 @@ export function useModalDialog<T extends HTMLElement = HTMLDivElement>({
 
     const container = containerRef.current;
     if (container) {
-      const target = initialFocusRefRef.current?.current ?? getFocusableElements(container)[0];
+      const target = latestInitialFocusRef.current?.current ?? getFocusableElements(container)[0];
       if (target) {
         target.focus();
       } else {
