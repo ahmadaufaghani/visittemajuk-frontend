@@ -328,7 +328,9 @@ const SiteSettingsPage: React.FC = () => {
     setIntroBody(settings['home.intro']?.body ?? '');
     setIntroImageFile(null);
 
-    setFeatures(settings['home.features'] ?? []);
+    const incomingFeatures = settings['home.features'];
+    const loadedFeatures = Array.isArray(incomingFeatures) ? incomingFeatures : [];
+    setFeatures(loadedFeatures);
     const incomingSectionTitles = settings['home.section_titles'];
     setSectionTitles({
       features: incomingSectionTitles?.features ?? '',
@@ -363,7 +365,7 @@ const SiteSettingsPage: React.FC = () => {
 
     setBaseline({
       source: settings,
-      snapshot: buildSettingsSnapshotFromSettings(settings),
+      snapshot: buildSettingsSnapshotFromSettings({ ...settings, 'home.features': loadedFeatures }),
     });
   }, [settings]);
 

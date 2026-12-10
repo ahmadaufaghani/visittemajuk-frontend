@@ -206,11 +206,11 @@ const DestinationDetail: React.FC = () => {
               <h2 className="text-2xl font-bold text-gray-800 mb-4">Galeri</h2>
               {galleries.length > 0 ? (
                 <Slider {...sliderSettings} className="gallery-slider mb-6">
-                  {galleries.map((gallery) => (
+                  {galleries.map((gallery, index) => (
                     <div key={gallery.id} className="p-1">
                       <img
                         src={storageUrl(gallery.image)}
-                        alt={`${destination.title} - Gambar ${gallery.sort_order + 1}`}
+                        alt={`${destination.title} - Gambar ${index + 1}`}
                         className="w-full h-64 md:h-96 object-cover rounded-lg"
                       />
                     </div>

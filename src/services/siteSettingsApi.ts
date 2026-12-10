@@ -1,10 +1,11 @@
 import { apiRequest } from '../lib/api';
 import type { SiteSettingsMap } from '../types/siteSettings';
+import { normalizeSiteSettings } from './siteSettingsNormalization';
 
 export async function getSiteSettings(): Promise<SiteSettingsMap> {
-  const response = await apiRequest<SiteSettingsMap>('/site/settings');
+  const response = await apiRequest<unknown>('/site/settings');
 
-  return response.data ?? {};
+  return normalizeSiteSettings(response.data);
 }
 
 /**
@@ -68,15 +69,13 @@ function flattenForMultipart(input: Record<string, unknown>): FormData {
 export async function updateSiteSettings(
   input: Record<string, unknown>,
   token: string,
-): Promise<SiteSettingsMap> {
+): Promise<void> {
   const formData = flattenForMultipart(input);
   formData.append('_method', 'PUT');
 
-  const response = await apiRequest<SiteSettingsMap>('/admin/site/settings', {
+  await apiRequest<null>('/admin/site/settings', {
     method: 'POST',
     token,
     body: formData,
   });
-
-  return response.data ?? {};
 }

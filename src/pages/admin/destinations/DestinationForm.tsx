@@ -560,11 +560,11 @@ const DestinationForm: React.FC = () => {
               <div className="mb-4">
                 <p className="text-sm text-gray-500 mb-2">Gambar yang sudah ada:</p>
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {existingGalleries.map((gallery) => (
+                  {existingGalleries.map((gallery, index) => (
                     <div key={gallery.id} className="relative group rounded-md overflow-hidden border border-gray-200">
                       <img
                         src={storageUrl(gallery.image)}
-                        alt={`Galeri ${gallery.sort_order + 1}`}
+                        alt={`Galeri ${index + 1}`}
                         className="w-full h-32 object-cover"
                       />
                       <button
