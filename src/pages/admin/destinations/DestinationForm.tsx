@@ -85,10 +85,10 @@ const DestinationForm: React.FC = () => {
   }, [galleryPreviews]);
 
   useEffect(() => {
-    const galleryPreviewsOnUnmount = galleryPreviewsRef;
+    const latestGalleryPreviewsRef = galleryPreviewsRef;
 
     return () => {
-      revokeObjectUrls(galleryPreviewsOnUnmount.current);
+      revokeObjectUrls(latestGalleryPreviewsRef.current);
     };
   }, []);
 
