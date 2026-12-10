@@ -22,7 +22,12 @@ function flattenForMultipart(input: Record<string, unknown>): FormData {
   const formData = new FormData();
 
   const walk = (value: unknown, path: string[]): void => {
-    if (value === null || value === undefined) {
+    if (value === undefined) {
+      return;
+    }
+
+    if (value === null) {
+      formData.append(dottedToBracket(path.join('.')), '');
       return;
     }
 

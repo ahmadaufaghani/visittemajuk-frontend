@@ -62,6 +62,10 @@ const emptySocialForm: SocialFormState = {
   order: '0',
 };
 
+function toNullableText(value: string): string | null {
+  return value.trim() || null;
+}
+
 const SiteSettingsPage: React.FC = () => {
   const { token } = useAuth();
   const { settings, reload, isLoading } = useSiteSettings();
@@ -150,37 +154,37 @@ const SiteSettingsPage: React.FC = () => {
     try {
       const payload: Record<string, unknown> = {
         'home.hero': {
-          title: heroTitle.trim(),
-          subtitle: heroSubtitle.trim() || undefined,
-          button_text: heroButtonText.trim() || undefined,
-          button_link: heroButtonLink.trim() || undefined,
+          title: toNullableText(heroTitle),
+          subtitle: toNullableText(heroSubtitle),
+          button_text: toNullableText(heroButtonText),
+          button_link: toNullableText(heroButtonLink),
           ...(heroImageFile ? { image: heroImageFile } : {}),
         },
         'home.intro': {
-          title: introTitle.trim(),
-          body: introBody.trim(),
+          title: toNullableText(introTitle),
+          body: toNullableText(introBody),
           ...(introImageFile ? { image: introImageFile } : {}),
         },
         'home.features': features,
         'home.transport_cta': {
-          title: ctaTitle.trim() || undefined,
-          body: ctaBody.trim() || undefined,
-          button_text: ctaButtonText.trim() || undefined,
-          button_link: ctaButtonLink.trim() || undefined,
+          title: toNullableText(ctaTitle),
+          body: toNullableText(ctaBody),
+          button_text: toNullableText(ctaButtonText),
+          button_link: toNullableText(ctaButtonLink),
           ...(ctaImageFile ? { image: ctaImageFile } : {}),
         },
         'home.section_titles': {
           ...(settings['home.section_titles'] ?? {}),
-          features: featuresSectionTitle.trim() || undefined,
+          features: toNullableText(featuresSectionTitle),
         },
         'footer.brand': {
-          brand_text: brandText.trim() || undefined,
-          tagline: brandTagline.trim() || undefined,
+          brand_text: toNullableText(brandText),
+          tagline: toNullableText(brandTagline),
         },
         'footer.contact': {
-          address: contactAddress.trim() || undefined,
-          phone: contactPhone.trim() || undefined,
-          email: contactEmail.trim() || undefined,
+          address: toNullableText(contactAddress),
+          phone: toNullableText(contactPhone),
+          email: toNullableText(contactEmail),
         },
       };
 
@@ -211,7 +215,11 @@ const SiteSettingsPage: React.FC = () => {
   const openFeatureForm = (index: number | null) => {
     if (index !== null) {
       const f = features[index];
-      setFeatureForm({ title: f.title, body: f.body, icon: f.icon });
+      setFeatureForm({
+        title: f.title ?? '',
+        body: f.body ?? '',
+        icon: f.icon || emptyFeature.icon,
+      });
     } else {
       setFeatureForm(emptyFeature);
     }
@@ -459,14 +467,18 @@ const SiteSettingsPage: React.FC = () => {
                           <p className="font-medium text-gray-800">{feature.title}</p>
                           <p className="text-sm text-gray-600 line-clamp-2">{feature.body}</p>
                           {(() => {
-                            const BadgeIcon = ICON_COMPONENTS[feature.icon];
-                            return BadgeIcon ? (
-                              <span className="inline-flex items-center gap-1 mt-1 text-xs bg-gray-100 px-2 py-0.5 rounded">
-                                <BadgeIcon className="h-3 w-3" /> {feature.icon}
-                              </span>
-                            ) : (
-                              <span className="inline-block mt-1 text-xs bg-gray-100 px-2 py-0.5 rounded">{feature.icon}</span>
-                            );
+                            const iconName = feature.icon ?? '';
+                            const BadgeIcon = iconName ? ICON_COMPONENTS[iconName] : undefined;
+                            if (BadgeIcon) {
+                              return (
+                                <span className="inline-flex items-center gap-1 mt-1 text-xs bg-gray-100 px-2 py-0.5 rounded">
+                                  <BadgeIcon className="h-3 w-3" /> {iconName}
+                                </span>
+                              );
+                            }
+                            return iconName ? (
+                              <span className="inline-block mt-1 text-xs bg-gray-100 px-2 py-0.5 rounded">{iconName}</span>
+                            ) : null;
                           })()}
                         </div>
                         <div className="flex gap-2 shrink-0">

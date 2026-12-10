@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 
 interface HeroProps {
-  title: string;
-  subtitle: string;
+  title?: string | null;
+  subtitle?: string | null;
   imageUrl: string;
-  buttonText?: string;
-  buttonLink?: string;
+  buttonText?: string | null;
+  buttonLink?: string | null;
 }
 
 const Hero: React.FC<HeroProps> = ({
@@ -45,9 +45,9 @@ const Hero: React.FC<HeroProps> = ({
           }`}
         >
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold text-white font-heading mb-4">
-            {title}
+            {title ?? ''}
           </h1>
-          <p className="text-xl md:text-2xl text-gray-200 mb-8">{subtitle}</p>
+          <p className="text-xl md:text-2xl text-gray-200 mb-8">{subtitle ?? ''}</p>
           {buttonText && buttonLink && (
             <Link
               to={buttonLink}

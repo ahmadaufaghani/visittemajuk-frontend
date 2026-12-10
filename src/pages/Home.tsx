@@ -45,8 +45,8 @@ const Home: React.FC = () => {
       return [];
     }
     return featuresSetting.map((f) => {
-      const Icon = ICON_MAP[f.icon] ?? Map;
-      return { icon: Icon, title: f.title, body: f.body };
+      const Icon = (f.icon ? ICON_MAP[f.icon] : undefined) ?? Map;
+      return { icon: Icon, title: f.title ?? '', body: f.body ?? '' };
     });
   }, [featuresSetting]);
 
@@ -105,7 +105,7 @@ const Home: React.FC = () => {
     <div className="min-h-screen">
       <Hero
         title={hero.title}
-        subtitle={hero.subtitle ?? ''}
+        subtitle={hero.subtitle}
         imageUrl={storageUrl(hero.image)}
         buttonText={hero.button_text}
         buttonLink={hero.button_link}
