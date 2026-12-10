@@ -172,7 +172,8 @@ const DestinationList: React.FC = () => {
     setErrorBanner(prev => {
       if(!prev) return;
       
-      const {[key]:_, ...newData} = prev;
+      const newData = { ...prev };
+      delete newData[key];
       return newData;
     });
   }
