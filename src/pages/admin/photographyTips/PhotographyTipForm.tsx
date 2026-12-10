@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../contexts/authContextValue';
 import {
@@ -7,68 +7,200 @@ import {
   getAdminPhotographyTips,
 } from '../../../services/photographyTipsApi';
 import { storageUrl } from '../../../utils/storageUrl';
-import { Save, ArrowLeft, Upload } from 'lucide-react';
+import { ApiError } from '../../../lib/api';
+import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
+import { Save, ArrowLeft, Upload, AlertCircle, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
+
+const LIST_PATH = '/admin/photo-spots/photography-tips';
+const VALID_ID_PATTERN = /^[1-9]\d*$/;
+
+const FORM_FIELDS = ['title', 'description', 'order', 'image'] as const;
+type FormField = (typeof FORM_FIELDS)[number];
+type FieldErrors = Partial<Record<FormField, string[]>>;
+type LoadStatus = 'loading' | 'loaded' | 'not-found' | 'error';
+
+function isFormField(key: string): key is FormField {
+  return (FORM_FIELDS as readonly string[]).includes(key);
+}
+
+function splitValidationErrors(errors: Record<string, string[]> | undefined) {
+  const fieldErrors: FieldErrors = {};
+  const otherMessages: string[] = [];
+
+  Object.entries(errors ?? {}).forEach(([key, messages]) => {
+    const list = Array.isArray(messages) ? messages : [String(messages)];
+    if (list.length === 0) return;
+
+    if (isFormField(key)) {
+      fieldErrors[key] = list;
+    } else {
+      otherMessages.push(...list);
+    }
+  });
+
+  return { fieldErrors, otherMessages };
+}
+
+const inputClass = (hasError: boolean) =>
+  `w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-primary focus:border-transparent ${
+    hasError ? 'border-red-500' : 'border-gray-300'
+  }`;
+
+const FieldError: React.FC<{ messages?: string[] }> = ({ messages }) => {
+  if (!messages || messages.length === 0) return null;
+
+  return (
+    <div className="mt-1 space-y-0.5">
+      {messages.map((message) => (
+        <p key={message} className="text-sm text-red-600">
+          {message}
+        </p>
+      ))}
+    </div>
+  );
+};
 
 const PhotographyTipForm: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const isEdit = !!id;
+  const isEdit = id !== undefined;
   const { token } = useAuth();
+  const handleApiError = useApiErrorHandler();
 
-  const [isLoading, setIsLoading] = useState(isEdit);
+  const [loadStatus, setLoadStatus] = useState<LoadStatus>(isEdit ? 'loading' : 'loaded');
+  const [reloadKey, setReloadKey] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [order, setOrder] = useState('0');
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [serverImageUrl, setServerImageUrl] = useState<string | null>(null);
+  const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
+
+  // Only blob: URLs created from the selected file live here; server URLs are never revoked.
+  const blobUrlRef = useRef<string | null>(null);
+
+  const replaceLocalPreview = useCallback((file: File | null) => {
+    if (blobUrlRef.current) {
+      URL.revokeObjectURL(blobUrlRef.current);
+      blobUrlRef.current = null;
+    }
+
+    const nextUrl = file ? URL.createObjectURL(file) : null;
+    blobUrlRef.current = nextUrl;
+    setLocalPreviewUrl(nextUrl);
+  }, []);
 
   useEffect(() => {
-    if (!isEdit || !id || !token) {
-      setIsLoading(false);
-      return;
+    return () => {
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current);
+        blobUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    let isActive = true;
+
+    setTitle('');
+    setDescription('');
+    setOrder('0');
+    setImageFile(null);
+    replaceLocalPreview(null);
+    setServerImageUrl(null);
+    setFormError(null);
+    setFieldErrors({});
+
+    if (!isEdit) {
+      setLoadStatus('loaded');
+      return () => {
+        isActive = false;
+      };
     }
+
+    if (!id || !VALID_ID_PATTERN.test(id)) {
+      setLoadStatus('not-found');
+      return () => {
+        isActive = false;
+      };
+    }
+
+    setLoadStatus('loading');
+
+    if (!token) {
+      return () => {
+        isActive = false;
+      };
+    }
+
+    const tipId = Number(id);
 
     const loadTip = async () => {
       try {
         const tips = await getAdminPhotographyTips(token);
-        const tip = tips.find((t) => t.id === Number(id));
-        if (tip) {
-          setTitle(tip.title);
-          setDescription(tip.description);
-          setOrder(String(tip.order));
-          if (tip.image) {
-            setImagePreview(storageUrl(tip.image));
-          }
-        } else {
-          setError('Tips fotografi tidak ditemukan.');
+        if (!isActive) return;
+
+        const tip = tips.find((item) => item.id === tipId);
+        if (!tip) {
+          setLoadStatus('not-found');
+          return;
         }
-      } catch {
-        setError('Gagal memuat data.');
-      } finally {
-        setIsLoading(false);
+
+        setTitle(tip.title);
+        setDescription(tip.description);
+        setOrder(String(tip.order ?? 0));
+        setServerImageUrl(tip.image ? storageUrl(tip.image) : null);
+        setLoadStatus('loaded');
+      } catch (caught) {
+        if (!isActive) return;
+
+        handleApiError(caught);
+        if (!(caught instanceof ApiError && caught.status === 401)) {
+          setLoadStatus('error');
+        }
       }
     };
 
     void loadTip();
-  }, [id, isEdit, token]);
+
+    return () => {
+      isActive = false;
+    };
+  }, [id, isEdit, token, reloadKey, handleApiError, replaceLocalPreview]);
+
+  const clearFieldError = (field: FormField) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    // Allow re-selecting the same file after a validation error.
+    event.target.value = '';
     if (!file) return;
+
     setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
+    replaceLocalPreview(file);
+    clearFieldError('image');
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!token) return;
+    if (isEdit && loadStatus !== 'loaded') return;
 
     setIsSaving(true);
-    setError(null);
+    setFormError(null);
+    setFieldErrors({});
 
     try {
       const payload = {
@@ -86,16 +218,54 @@ const PhotographyTipForm: React.FC = () => {
         toast.success('Tips fotografi berhasil dibuat.');
       }
 
-      navigate('/admin/photo-spots/photography-tips');
-    } catch {
-      setError('Gagal menyimpan data.');
-      toast.error('Gagal menyimpan tips fotografi.');
+      navigate(LIST_PATH);
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 422) {
+        const { fieldErrors: nextFieldErrors, otherMessages } = splitValidationErrors(caught.errors);
+        const hasFieldErrors = Object.keys(nextFieldErrors).length > 0;
+
+        setFieldErrors(nextFieldErrors);
+        if (otherMessages.length > 0) {
+          setFormError(otherMessages.join(' '));
+        } else if (!hasFieldErrors) {
+          setFormError(caught.message || 'Periksa kembali input yang bermasalah.');
+        }
+        toast.error(caught.message || 'Periksa kembali input yang bermasalah.');
+        return;
+      }
+
+      handleApiError(caught);
+      if (!(caught instanceof ApiError && caught.status === 401)) {
+        setFormError(
+          caught instanceof ApiError && caught.message
+            ? caught.message
+            : 'Gagal menyimpan tips fotografi.',
+        );
+      }
     } finally {
       setIsSaving(false);
     }
   };
 
-  if (isLoading) {
+  const imagePreview = localPreviewUrl ?? serverImageUrl;
+
+  const header = (
+    <div className="flex items-center">
+      <button
+        type="button"
+        onClick={() => navigate(LIST_PATH)}
+        aria-label="Kembali ke daftar tips fotografi"
+        className="mr-4 p-2 text-gray-600 hover:text-gray-800"
+      >
+        <ArrowLeft className="h-5 w-5" />
+      </button>
+      <h1 className="text-2xl font-bold text-gray-800">
+        {isEdit ? 'Edit Tips Fotografi' : 'Tambah Tips Fotografi'}
+      </h1>
+    </div>
+  );
+
+  if (loadStatus === 'loading') {
     return (
       <div className="flex justify-center items-center py-12">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
@@ -103,23 +273,60 @@ const PhotographyTipForm: React.FC = () => {
     );
   }
 
+  if (loadStatus === 'not-found' || loadStatus === 'error') {
+    const isNotFound = loadStatus === 'not-found';
+
+    return (
+      <div className="space-y-6">
+        {header}
+        <div
+          role="alert"
+          className="bg-white rounded-lg shadow-sm border border-red-200 p-8 text-center space-y-4"
+        >
+          <div className="w-14 h-14 bg-red-50 rounded-full flex items-center justify-center mx-auto">
+            <AlertCircle className="h-7 w-7 text-red-600" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold text-gray-800">
+              {isNotFound ? 'Tips fotografi tidak ditemukan.' : 'Gagal memuat tips fotografi.'}
+            </h2>
+            <p className="text-sm text-gray-600">
+              {isNotFound
+                ? 'Data yang ingin diedit tidak tersedia atau sudah dihapus.'
+                : 'Terjadi kesalahan saat memuat data. Periksa koneksi lalu coba lagi.'}
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row justify-center gap-3">
+            {!isNotFound && (
+              <button
+                type="button"
+                onClick={() => setReloadKey((key) => key + 1)}
+                className="inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark text-white font-medium px-5 py-2 rounded-md transition-colors duration-200"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Coba Lagi
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => navigate(LIST_PATH)}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors"
+            >
+              Kembali ke Daftar Tips Fotografi
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center">
-        <button
-          onClick={() => navigate('/admin/photo-spots/photography-tips')}
-          className="mr-4 p-2 text-gray-600 hover:text-gray-800"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <h1 className="text-2xl font-bold text-gray-800">
-          {isEdit ? 'Edit Tips Fotografi' : 'Tambah Tips Fotografi'}
-        </h1>
-      </div>
+      {header}
 
-      {error && (
-        <div className="bg-red-50 border border-red-200 rounded-md p-4">
-          <p className="text-red-700 text-sm">{error}</p>
+      {formError && (
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-md p-4">
+          <p className="text-red-700 text-sm">{formError}</p>
         </div>
       )}
 
@@ -131,10 +338,15 @@ const PhotographyTipForm: React.FC = () => {
           <input
             type="text"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+            onChange={(e) => {
+              setTitle(e.target.value);
+              clearFieldError('title');
+            }}
+            aria-invalid={!!fieldErrors.title}
+            className={inputClass(!!fieldErrors.title)}
             required
           />
+          <FieldError messages={fieldErrors.title} />
         </div>
 
         <div>
@@ -143,11 +355,16 @@ const PhotographyTipForm: React.FC = () => {
           </label>
           <textarea
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => {
+              setDescription(e.target.value);
+              clearFieldError('description');
+            }}
             rows={4}
-            className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+            aria-invalid={!!fieldErrors.description}
+            className={inputClass(!!fieldErrors.description)}
             required
           />
+          <FieldError messages={fieldErrors.description} />
         </div>
 
         <div>
@@ -157,10 +374,15 @@ const PhotographyTipForm: React.FC = () => {
           <input
             type="number"
             value={order}
-            onChange={(e) => setOrder(e.target.value)}
+            onChange={(e) => {
+              setOrder(e.target.value);
+              clearFieldError('order');
+            }}
             min="0"
-            className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+            aria-invalid={!!fieldErrors.order}
+            className={inputClass(!!fieldErrors.order)}
           />
+          <FieldError messages={fieldErrors.order} />
         </div>
 
         <div>
@@ -172,10 +394,16 @@ const PhotographyTipForm: React.FC = () => {
               <img
                 src={imagePreview}
                 alt="Preview"
-                className="h-32 w-full md:w-56 object-cover rounded border border-gray-200"
+                className={`h-32 w-full md:w-56 object-cover rounded border ${
+                  fieldErrors.image ? 'border-red-500' : 'border-gray-200'
+                }`}
               />
             ) : (
-              <div className="h-32 w-full md:w-56 flex items-center justify-center rounded border border-dashed border-gray-300 text-gray-400 text-sm">
+              <div
+                className={`h-32 w-full md:w-56 flex items-center justify-center rounded border border-dashed text-gray-400 text-sm ${
+                  fieldErrors.image ? 'border-red-500' : 'border-gray-300'
+                }`}
+              >
                 Belum ada gambar
               </div>
             )}
@@ -186,17 +414,19 @@ const PhotographyTipForm: React.FC = () => {
                 type="file"
                 accept="image/jpeg,image/webp"
                 className="hidden"
+                aria-invalid={!!fieldErrors.image}
                 onChange={handleImageChange}
               />
             </label>
           </div>
+          <FieldError messages={fieldErrors.image} />
           <p className="text-xs text-gray-500 mt-1">Opsional. Maks 1 MB. Format: JPG, JPEG, WebP.</p>
         </div>
 
         <div className="flex justify-end space-x-4">
           <button
             type="button"
-            onClick={() => navigate('/admin/photo-spots/photography-tips')}
+            onClick={() => navigate(LIST_PATH)}
             className="px-6 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors"
           >
             Batal
