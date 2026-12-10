@@ -1,12 +1,7 @@
 import { parseApiResponse, type ApiEnvelope } from './apiResponse';
+import { apiBase } from './apiUrls';
 
 export { ApiError, type ApiEnvelope } from './apiResponse';
-
-const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
-const defaultApiBaseUrl = import.meta.env.DEV
-  ? `${window.location.protocol}//${window.location.hostname}:8000/api`
-  : '/api';
-const API_BASE_URL = (configuredApiBaseUrl || defaultApiBaseUrl).replace(/\/$/, '');
 
 interface ApiRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -48,7 +43,7 @@ export async function apiRequest<T, M = unknown>(
     headers.Authorization = `Bearer ${options.token}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(`${apiBase}${path}`, {
     method: options.method ?? 'GET',
     headers,
     body: options.body === undefined ? 
