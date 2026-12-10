@@ -51,6 +51,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setToken(nextToken);
   }, []);
 
+  const hasActiveSession = useCallback(() => tokenRef.current !== null, []);
+
   const clearSession = useCallback(() => {
     const clearedToken = tokenRef.current;
 
@@ -184,6 +186,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     logout,
     updateSession,
     isAuthenticated: !!user && !!token,
+    hasActiveSession,
     isLoading,
   };
 

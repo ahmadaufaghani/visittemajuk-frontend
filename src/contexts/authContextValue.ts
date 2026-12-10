@@ -8,6 +8,12 @@ export interface AuthContextType {
   logout: () => void;
   updateSession: (auth: AuthPayload) => void;
   isAuthenticated: boolean;
+  /**
+   * Whether a session token is active right now. Unlike `token` and
+   * `isAuthenticated`, which change after the next render, this reads the
+   * current token, so a `catch` block sees a session cleared by a 401 at once.
+   */
+  hasActiveSession: () => boolean;
   isLoading: boolean;
 }
 

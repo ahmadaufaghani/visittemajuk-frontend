@@ -123,6 +123,21 @@ describe('parseApiResponse', () => {
     assert.equal(error.headers, response.headers);
   });
 
+  it('uses the 422 fallback for an envelope without a message or field errors', async () => {
+    const error = await rejection(Response.json({ success: false, message: '', data: null }, { status: 422 }));
+
+    assert.equal(error.status, 422);
+    assert.equal(error.message, 'Data yang dikirim tidak valid. Periksa kembali isian Anda.');
+    assert.equal(error.errors, undefined);
+  });
+
+  it('uses the 422 fallback for a body that is not an envelope', async () => {
+    const error = await rejection(html(422));
+
+    assert.equal(error.status, 422);
+    assert.equal(error.message, 'Data yang dikirim tidak valid. Periksa kembali isian Anda.');
+  });
+
   for (const message of ['', null, 42]) {
     it(`uses the 500 fallback when the envelope message is ${JSON.stringify(message)}`, async () => {
       const error = await rejection(

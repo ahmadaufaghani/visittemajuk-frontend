@@ -22,6 +22,7 @@ export class ApiError extends Error {
 
 const FALLBACK_MESSAGES: Record<number, string> = {
   413: 'Ukuran data yang dikirim terlalu besar.',
+  422: 'Data yang dikirim tidak valid. Periksa kembali isian Anda.',
   429: 'Terlalu banyak percobaan. Silakan coba lagi nanti.',
   500: 'Terjadi kesalahan pada server. Silakan coba lagi nanti.',
   502: 'Server tidak dapat dijangkau. Silakan coba lagi nanti.',
