@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import Hero from '../components/Hero';
 import SectionTitle from '../components/SectionTitle';
 import Testimonial from '../components/Testimonial';
@@ -11,31 +10,30 @@ import { AddReview} from '../types/review';
 import { createReviews } from '../services/reviewsApi';
 import { useReviews } from '../hooks/useReview';
 import { useApiErrorHandler } from '../hooks/useApiErrorHandler';
-import { useDebounce } from '../hooks/useDebounce';
+import { useListQueryCorrection, useListQueryParams } from '../hooks/useListQueryParams';
 import dateFormatter from '../utils/dateFormatter';
 import toast from 'react-hot-toast';
 
 const ALL_DESTINATIONS = '';
 
+const LIST_FILTERS = { destination: 'option', rating: 'rating' } as const;
+
 const Reviews: React.FC = () => {
 
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
-  const [selectedDestinationSlug, setSelectedDestinationSlug] = useState<string>(searchParams.get('destination') || ALL_DESTINATIONS);
-  const [selectedRating, setSelectedRating] = useState<number | undefined>(Number(searchParams.get('rating')) || undefined);
+  const listQuery = useListQueryParams(LIST_FILTERS);
+  const { search, page, filters } = listQuery;
+  const selectedRating = filters.rating ? Number(filters.rating) : undefined;
   const [formName, setFormName] = useState<string>('');
   const [formDestination, setFormDestination] = useState<string>('');
   const [formRating, setFormRating] = useState<number | undefined>(undefined);
   const [formReviews, setFormReviews] = useState<string>('');
   const [isLoadingReview, setIsLoadingReview] = useState<boolean>(false);
-  const [page, setPage] = useState(Number(searchParams.get('page')) || 1);
   const handleApiError = useApiErrorHandler();
-  const debouncedSearch = useDebounce(searchTerm, 300);
 
-  const { reload,reviews, meta, isLoading, error } = useReviews({
+  const { reload,reviews, meta, isLoading: isLoadingList, error } = useReviews({
     params: {
-      search: debouncedSearch,
-      destination: selectedDestinationSlug || undefined,
+      search,
+      destination: filters.destination || undefined,
       rating: selectedRating,
       page,
       perPage: 4,
@@ -43,42 +41,12 @@ const Reviews: React.FC = () => {
   });
   
   const pagination = meta.pagination;
-  const canGoToPreviousPage = pagination.current_page > 1;
-  const canGoToNextPage = pagination.current_page < pagination.last_page;
 
-  const updateSearchParams = (updates: Record<string, string | number>) => {
-    setSearchParams(prev => {
-      const newParams = new URLSearchParams(prev);
-      Object.entries(updates).forEach(([key, value]) => {
-        if (value) {
-          newParams.set(key, String(value));
-        } else {
-          newParams.delete(key);
-        }
-      });
-      return newParams;
-    }, { replace: true });
-  };
-  
-  const handleSearchChange = (value: string) => {
-    setSearchTerm(value);
-    setPage(1);
-    updateSearchParams({ search: value, page: '' });
-  };
-
-  const handleSearchDestination = (value: string) => {
-    setSelectedDestinationSlug(value);
-    setPage(1);
-    updateSearchParams({ destination: value, page: '' });
-  };
-
-  const handleSearchRating = (value: number) => {
-    setSelectedRating(value);
-    setPage(1);
-    updateSearchParams({ rating: value, page: '' });
-  };
-
-  const { destinations, isLoading: isLoadingDestinations } = useDestinations({
+  const {
+    destinations,
+    isLoading: isLoadingDestinations,
+    error: destinationsError,
+  } = useDestinations({
     params: { perPage: 50 },
     allPages: true,
   });
@@ -90,6 +58,21 @@ const Reviews: React.FC = () => {
     })),
     [destinations],
   );
+
+  const { isSettled } = useListQueryCorrection(listQuery, {
+    isLoading: isLoadingList,
+    error,
+    lastPage: pagination.last_page,
+    options: {
+      destination: isLoadingDestinations || destinationsError
+        ? null
+        : destinationOptions.map((destination) => destination.slug),
+    },
+  });
+  const isLoading = isLoadingList || !isSettled;
+  const hasActiveFilters = Boolean(search || filters.destination || filters.rating);
+  const canGoToPreviousPage = page > 1;
+  const canGoToNextPage = page < pagination.last_page;
 
   const addReviewData = async () => {
     if (!formName.trim()) {
@@ -123,8 +106,7 @@ const Reviews: React.FC = () => {
       setFormDestination('');
       setFormRating(undefined);
       setFormReviews('');
-      setPage(1);
-      updateSearchParams({ page: '' });
+      listQuery.resetPage();
     } catch (caught) {
       handleApiError(caught);
     } finally {
@@ -133,13 +115,6 @@ const Reviews: React.FC = () => {
     }
   }
 
-  const clearFilters = () => {
-    setSearchTerm('');
-    setSelectedDestinationSlug(ALL_DESTINATIONS);
-    setSelectedRating(undefined);
-    setPage(1);
-    updateSearchParams({ search: '', destination: '', rating: '', page: '' });
-  };
 
   return (
     <div>
@@ -165,8 +140,8 @@ const Reviews: React.FC = () => {
                 type="text"
                 placeholder="Cari ulasan..."
                 className="w-full px-4 py-2 pl-10 rounded-md border-2 border-gray-200 focus:border-primary focus:outline-none"
-                value={searchTerm}
-                onChange={(e)=> handleSearchChange(e.target.value)}
+                value={listQuery.searchDraft}
+                onChange={(e) => listQuery.setSearchDraft(e.target.value)}
               />
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
             </div>
@@ -177,8 +152,8 @@ const Reviews: React.FC = () => {
                   id="destination-filter"
                   name="destination"
                   className="w-full px-4 py-2 rounded-md border-2 border-gray-200 focus:border-primary focus:outline-none"
-                  value={selectedDestinationSlug}
-                  onChange={(event) => handleSearchDestination(event.target.value)}
+                  value={filters.destination}
+                  onChange={(event) => listQuery.setFilter('destination', event.target.value)}
                 >
                   <option value={ALL_DESTINATIONS}>Semua Destinasi</option>
                   {destinationOptions.map((destination) => (
@@ -199,7 +174,7 @@ const Reviews: React.FC = () => {
                       className={`w-8 h-8 flex items-center justify-center rounded-full ${
                         selectedRating === rating ? 'bg-primary text-white' : 'bg-gray-100 text-gray-500'
                       }`}
-                      onClick={() => handleSearchRating(rating)}
+                      onClick={() => listQuery.setFilter('rating', String(rating))}
                     >
                       {rating}
                     </button>
@@ -209,7 +184,7 @@ const Reviews: React.FC = () => {
 
               <button
                 className="w-full md:w-auto px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md transition-colors duration-200 mt-2 md:mt-0"
-                onClick={clearFilters}
+                onClick={listQuery.reset}
               >
                 Reset Filter
               </button>
@@ -258,10 +233,10 @@ const Reviews: React.FC = () => {
                 <Compass className="h-10 w-10 text-gray-400" />
               </div>
               <h3 className="text-lg font-semibold text-gray-700 mb-2">
-                {searchTerm || selectedDestinationSlug || selectedRating ? 'Ulasan tidak ditemukan' : 'Tidak ada data ulasan'}
+                {hasActiveFilters ? 'Ulasan tidak ditemukan' : 'Tidak ada data ulasan'}
               </h3>
               <p className="text-gray-500 text-center max-w-md">
-                {searchTerm || selectedDestinationSlug || selectedRating ? 'Coba ubah kata kunci pencarian atau filter destinasi maupun rating untuk menemukan ulasan lain.' : 'Tambahkan ulasan melalui formulir di bawah ini'}
+                {hasActiveFilters ? 'Coba ubah kata kunci pencarian atau filter destinasi maupun rating untuk menemukan ulasan lain.' : 'Tambahkan ulasan melalui formulir di bawah ini'}
               </p>
             </div>
           )}
@@ -278,11 +253,7 @@ const Reviews: React.FC = () => {
                 <button
                   type="button"
                   className="inline-flex h-10 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                  onClick={() => {
-                    const newPage = Math.max(1, page - 1);
-                    setPage(newPage);
-                    updateSearchParams({ page: newPage });
-                  }}
+                  onClick={() => listQuery.goToPage(page - 1)}
                   disabled={!canGoToPreviousPage}
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -294,11 +265,7 @@ const Reviews: React.FC = () => {
                 <button
                   type="button"
                   className="inline-flex h-10 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                  onClick={() => {
-                    const newPage = page + 1;
-                    setPage(newPage);
-                    updateSearchParams({ page: newPage });
-                  }}
+                  onClick={() => listQuery.goToPage(page + 1)}
                   disabled={!canGoToNextPage}
                 >
                   Berikutnya

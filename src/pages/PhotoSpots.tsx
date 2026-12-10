@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import Hero from '../components/Hero';
 import SectionTitle from '../components/SectionTitle';
 import Card from '../components/Card';
@@ -7,24 +6,23 @@ import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { PuffLoader } from 'react-spinners';
 import { usePhotoSpots } from '../hooks/usePhotoSpots';
 import { usePhotographyTips } from '../hooks/usePhotographyTips';
-import { useDebounce } from '../hooks/useDebounce';
+import { useListQueryCorrection, useListQueryParams } from '../hooks/useListQueryParams';
 import { storageUrl } from '../utils/storageUrl';
 import { Banner } from '../types/banner';
 import { getPhotoSpotsBanner } from '../services/photoSpotsApi';
 import { ApiError } from '../lib/api';
 
+const LIST_FILTERS = { category: 'option' } as const;
+
 const PhotoSpots: React.FC = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
-  const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || '');
-  const [page, setPage] = useState(Number(searchParams.get('page')) || 1);
-  const debouncedSearch = useDebounce(searchTerm, 300);
+  const listQuery = useListQueryParams(LIST_FILTERS);
+  const { search, page, filters } = listQuery;
   const [banner, setBanner] = useState<Banner | null>(null);
   const [isEmptyBanner, setIsEmptyBanner] = useState<boolean>(false);
-  const { photoSpots, meta, isLoading, error } = usePhotoSpots({
+  const { photoSpots, meta, isLoading: isLoadingList, error } = usePhotoSpots({
     params: {
-      search: debouncedSearch,
-      category: selectedCategory,
+      search,
+      category: filters.category,
       page,
       perPage: 9,
     },
@@ -33,34 +31,15 @@ const PhotoSpots: React.FC = () => {
 
   const categories = [...new Set(meta.filters.categories.map((category) => category))];
   const pagination = meta.pagination;
-  const canGoToPreviousPage = pagination.current_page > 1;
-  const canGoToNextPage = pagination.current_page < pagination.last_page;
-
-  const updateSearchParams = (updates: Record<string, string | number>) => {
-    setSearchParams(prev => {
-      const newParams = new URLSearchParams(prev);
-      Object.entries(updates).forEach(([key, value]) => {
-        if (value) {
-          newParams.set(key, String(value));
-        } else {
-          newParams.delete(key);
-        }
-      });
-      return newParams;
-    }, { replace: true });
-  };
-
-  const handleSearchChange = (value: string) => {
-    setSearchTerm(value);
-    setPage(1);
-    updateSearchParams({ search: value, page: '' });
-  };
-
-  const handleCategoryChange = (value: string) => {
-    setSelectedCategory(value);
-    setPage(1);
-    updateSearchParams({ category: value, page: '' });
-  };
+  const { isSettled } = useListQueryCorrection(listQuery, {
+    isLoading: isLoadingList,
+    error,
+    lastPage: meta.pagination.last_page,
+    options: { category: isLoadingList || error ? null : meta.filters.categories },
+  });
+  const isLoading = isLoadingList || !isSettled;
+  const canGoToPreviousPage = page > 1;
+  const canGoToNextPage = page < meta.pagination.last_page;
 
   useEffect(()=> {
       getPhotoSpotsBanner()
@@ -103,8 +82,8 @@ const PhotoSpots: React.FC = () => {
                 type="text"
                 placeholder="Cari spot foto..."
                 className="w-full px-4 py-2 pl-10 rounded-md border-2 border-gray-200 focus:border-primary focus:outline-none"
-                value={searchTerm}
-                onChange={(e) => handleSearchChange(e.target.value)}
+                value={listQuery.searchDraft}
+                onChange={(e) => listQuery.setSearchDraft(e.target.value)}
               />
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
             </div>
@@ -114,8 +93,8 @@ const PhotoSpots: React.FC = () => {
                 id="category-photo-spots"
                 name="category"
                 className="w-full md:w-auto px-4 py-2 rounded-md border-2 border-gray-200 focus:border-primary focus:outline-none"
-                value={selectedCategory}
-                onChange={(e) => handleCategoryChange(e.target.value)}
+                value={filters.category}
+                onChange={(e) => listQuery.setFilter('category', e.target.value)}
               >
                 <option value="">Semua Kategori</option>
                 {categories.map((category) => (
@@ -170,11 +149,7 @@ const PhotoSpots: React.FC = () => {
                       <button
                         type="button"
                         className="inline-flex h-10 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                        onClick={() => {
-                          const newPage = Math.max(1, page - 1);
-                          setPage(newPage);
-                          updateSearchParams({ page: newPage });
-                        }}
+                        onClick={() => listQuery.goToPage(page - 1)}
                         disabled={!canGoToPreviousPage}
                       >
                         <ChevronLeft className="h-4 w-4" />
@@ -186,11 +161,7 @@ const PhotoSpots: React.FC = () => {
                       <button
                         type="button"
                         className="inline-flex h-10 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                        onClick={() => {
-                          const newPage = page + 1;
-                          setPage(newPage);
-                          updateSearchParams({ page: newPage });
-                        }}
+                        onClick={() => listQuery.goToPage(page + 1)}
                         disabled={!canGoToNextPage}
                       >
                         Berikutnya
