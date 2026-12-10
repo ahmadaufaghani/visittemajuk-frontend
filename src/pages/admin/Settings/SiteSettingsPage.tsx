@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../../contexts/authContextValue';
 import { useUnsavedChanges } from '../../../contexts/unsavedChangesContextValue';
 import { useSiteSettings } from '../../../hooks/useSiteSettings';
+import { useModalDialog } from '../../../hooks/useModalDialog';
+import { useObjectUrl } from '../../../hooks/useObjectUrl';
 import { updateSiteSettings } from '../../../services/siteSettingsApi';
 import { storageUrl } from '../../../utils/storageUrl';
 import { showConfirm } from '../../../utils/confirm';
@@ -290,6 +292,10 @@ const SiteSettingsPage: React.FC = () => {
   const [ctaButtonLink, setCtaButtonLink] = useState('');
   const [ctaImageFile, setCtaImageFile] = useState<File | null>(null);
 
+  const heroImageObjectUrl = useObjectUrl(heroImageFile);
+  const introImageObjectUrl = useObjectUrl(introImageFile);
+  const ctaImageObjectUrl = useObjectUrl(ctaImageFile);
+
   // Footer fields
   const [brandText, setBrandText] = useState('');
   const [brandTagline, setBrandTagline] = useState('');
@@ -303,6 +309,29 @@ const SiteSettingsPage: React.FC = () => {
   const [isSocialFormOpen, setIsSocialFormOpen] = useState(false);
   const [socialFormError, setSocialFormError] = useState<string | null>(null);
   const [socialFieldErrors, setSocialFieldErrors] = useState<Record<string, string[]>>({});
+
+  const closeFeatureForm = () => setIsFeatureFormOpen(false);
+  const featureTitleInputRef = useRef<HTMLInputElement>(null);
+  const featureDialogRef = useModalDialog<HTMLDivElement>({
+    isOpen: isFeatureFormOpen,
+    onClose: closeFeatureForm,
+    initialFocusRef: featureTitleInputRef,
+  });
+
+  // Backdrop, X, Batal, and Escape. The save request is never aborted, so
+  // closing waits until it settles.
+  const closeSocialForm = () => {
+    if (!isSocialSavingRef.current) {
+      setIsSocialFormOpen(false);
+    }
+  };
+  const socialPlatformSelectRef = useRef<HTMLSelectElement>(null);
+  const socialDialogRef = useModalDialog<HTMLDivElement>({
+    isOpen: isSocialFormOpen,
+    onClose: closeSocialForm,
+    isCloseBlocked: isSocialSaving,
+    initialFocusRef: socialPlatformSelectRef,
+  });
 
   const clearFieldError = (fieldKey: SettingsFieldKey) => {
     setFieldErrors((prev) => removeValidationErrorKey(prev, fieldKey));
@@ -580,17 +609,9 @@ const SiteSettingsPage: React.FC = () => {
     }
   };
 
-  const heroImagePreview = heroImageFile
-    ? URL.createObjectURL(heroImageFile)
-    : storageUrl(settings['home.hero']?.image);
-
-  const introImagePreview = introImageFile
-    ? URL.createObjectURL(introImageFile)
-    : storageUrl(settings['home.intro']?.image);
-
-  const ctaImagePreview = ctaImageFile
-    ? URL.createObjectURL(ctaImageFile)
-    : storageUrl(settings['home.transport_cta']?.image);
+  const heroImagePreview = heroImageObjectUrl ?? storageUrl(settings['home.hero']?.image);
+  const introImagePreview = introImageObjectUrl ?? storageUrl(settings['home.intro']?.image);
+  const ctaImagePreview = ctaImageObjectUrl ?? storageUrl(settings['home.transport_cta']?.image);
 
   // --- Feature CRUD ---
   const openFeatureForm = (index: number | null) => {
@@ -777,9 +798,9 @@ const SiteSettingsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-800">Beranda & Footer</h1>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <a
             href="/"
             target="_blank"
@@ -1075,8 +1096,10 @@ const SiteSettingsPage: React.FC = () => {
                             <span>Turun</span>
                           </button>
                           <button type="button" onClick={() => openFeatureForm(index)}
+                            aria-label={`Edit keunggulan "${feature.title || index + 1}"`}
                             className="text-primary hover:text-primary-dark"><Edit className="h-4 w-4" /></button>
                           <button type="button" onClick={() => deleteFeature(index)}
+                            aria-label={`Hapus keunggulan "${feature.title || index + 1}"`}
                             className="text-red-600 hover:text-red-800"><Trash2 className="h-4 w-4" /></button>
                         </div>
                       </div>
@@ -1348,20 +1371,31 @@ const SiteSettingsPage: React.FC = () => {
 
       {/* Feature Form Modal */}
       {isFeatureFormOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 px-4" role="dialog" aria-modal="true">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
+        <div
+          ref={featureDialogRef}
+          className="fixed inset-0 z-40 flex bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="feature-form-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              closeFeatureForm();
+            }
+          }}
+        >
+          <div className="m-auto w-full max-w-md max-h-full overflow-y-auto overscroll-contain bg-white rounded-lg shadow-xl">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-              <h3 className="text-lg font-semibold text-gray-800">
+              <h3 id="feature-form-title" className="text-lg font-semibold text-gray-800">
                 {featureIndex !== null ? 'Edit Keunggulan' : 'Tambah Keunggulan'}
               </h3>
-              <button type="button" onClick={() => setIsFeatureFormOpen(false)} aria-label="Tutup">
+              <button type="button" onClick={closeFeatureForm} aria-label="Tutup">
                 <X className="h-5 w-5 text-gray-400 hover:text-gray-600" />
               </button>
             </div>
             <div className="px-6 py-5 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Judul</label>
-                <input type="text" value={featureForm.title}
+                <input ref={featureTitleInputRef} type="text" value={featureForm.title}
                   onChange={(e) => setFeatureForm({ ...featureForm, title: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
               </div>
@@ -1400,7 +1434,7 @@ const SiteSettingsPage: React.FC = () => {
                 </div>
               </div>
               <div className="flex justify-end gap-3">
-                <button type="button" onClick={() => setIsFeatureFormOpen(false)}
+                <button type="button" onClick={closeFeatureForm}
                   className="px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50">Batal</button>
                 <button type="button" onClick={saveFeature}
                   className="px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-md">Simpan ke Draf</button>
@@ -1412,13 +1446,25 @@ const SiteSettingsPage: React.FC = () => {
 
       {/* Social Form Modal */}
       {isSocialFormOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 px-4" role="dialog" aria-modal="true">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
+        <div
+          ref={socialDialogRef}
+          className="fixed inset-0 z-40 flex bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="social-form-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              closeSocialForm();
+            }
+          }}
+        >
+          <div className="m-auto w-full max-w-md max-h-full overflow-y-auto overscroll-contain bg-white rounded-lg shadow-xl">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-              <h3 className="text-lg font-semibold text-gray-800">
+              <h3 id="social-form-title" className="text-lg font-semibold text-gray-800">
                 {editingSocialId !== null ? 'Edit Media Sosial' : 'Tambah Media Sosial'}
               </h3>
-              <button type="button" onClick={() => setIsSocialFormOpen(false)} aria-label="Tutup">
+              <button type="button" onClick={closeSocialForm} disabled={isSocialSaving} aria-label="Tutup"
+                className="disabled:opacity-60 disabled:cursor-not-allowed">
                 <X className="h-5 w-5 text-gray-400 hover:text-gray-600" />
               </button>
             </div>
@@ -1431,6 +1477,7 @@ const SiteSettingsPage: React.FC = () => {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Platform</label>
                 <select
+                  ref={socialPlatformSelectRef}
                   value={socialForm.platform}
                   onChange={(e) => {
                     setSocialForm({ ...socialForm, platform: e.target.value as FooterSocialPlatform });
@@ -1487,8 +1534,8 @@ const SiteSettingsPage: React.FC = () => {
                 {renderFieldErrors(socialFieldErrors.order)}
               </div>
               <div className="flex justify-end gap-3 pt-2">
-                <button type="button" onClick={() => setIsSocialFormOpen(false)}
-                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50">Batal</button>
+                <button type="button" onClick={closeSocialForm} disabled={isSocialSaving}
+                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 disabled:opacity-60 disabled:cursor-not-allowed">Batal</button>
                 <button type="submit" disabled={isSocialSaving}
                   className="px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-md disabled:opacity-60 disabled:cursor-not-allowed">
                   {isSocialSaving ? 'Menyimpan...' : 'Simpan'}

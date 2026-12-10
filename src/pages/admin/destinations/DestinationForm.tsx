@@ -10,6 +10,8 @@ import {
 import type { DestinationPayload, DestinationGalleryImage } from '../../../types/destination';
 import { storageUrl } from '../../../utils/storageUrl';
 import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
+import { useObjectUrl } from '../../../hooks/useObjectUrl';
+import { splitAt } from '../../../utils/objectUrl';
 import { Save, ArrowLeft, Plus, X, Upload, ImagePlus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -47,7 +49,8 @@ const DestinationForm: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [hasLoadedDestination, setHasLoadedDestination] = useState(!isEdit);
   const [categories, setCategories] = useState<string[]>([]);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  // Image already stored on the server; a newly picked file previews through useObjectUrl instead.
+  const [serverImageUrl, setServerImageUrl] = useState<string | null>(null);
 
   // Gallery states
   const [galleryFiles, setGalleryFiles] = useState<File[]>([]);
@@ -58,6 +61,8 @@ const DestinationForm: React.FC = () => {
   const galleryPreviewsRef = useRef<string[]>([]);
 
   const [formData, setFormData] = useState<DestinationPayload>(emptyFormData);
+  const selectedImageUrl = useObjectUrl(formData.image ?? null);
+  const imagePreview = selectedImageUrl ?? serverImageUrl;
   const handleApiError = useApiErrorHandler();
 
   useEffect(() => {
@@ -105,7 +110,7 @@ const DestinationForm: React.FC = () => {
     if (!isEdit || !id) {
       setIsLoading(false);
       setFormData(emptyFormData);
-      setImagePreview(null);
+      setServerImageUrl(null);
       setLoadError(null);
       setHasLoadedDestination(true);
       return () => {
@@ -118,7 +123,7 @@ const DestinationForm: React.FC = () => {
     setLoadError(null);
     setHasLoadedDestination(false);
     setFormData(emptyFormData);
-    setImagePreview(null);
+    setServerImageUrl(null);
 
     getDestination(id)
       .then((destination) => {
@@ -140,7 +145,7 @@ const DestinationForm: React.FC = () => {
           tips: destination.tips.length > 0 ? destination.tips : [''],
           image: null,
         });
-        setImagePreview(storageUrl(destination.image));
+        setServerImageUrl(storageUrl(destination.image));
         setExistingGalleries(destination.galleries ?? []);
         setHasLoadedDestination(true);
       })
@@ -191,37 +196,37 @@ const DestinationForm: React.FC = () => {
 
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    // Clear the input so picking the same file again still fires onChange.
+    event.target.value = '';
     if (!file) {
       return;
     }
     setFormData((prev) => ({ ...prev, image: file }));
-    setImagePreview(URL.createObjectURL(file));
   };
 
   // Gallery handlers
   const handleGalleryChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (!files || files.length === 0) {
+    // Copy the FileList before clearing the input, which empties it.
+    const newFiles = Array.from(event.target.files ?? []);
+    // Clear the input so a file removed from the gallery can be picked again.
+    event.target.value = '';
+    if (newFiles.length === 0) {
       return;
     }
 
-    const newFiles = Array.from(files);
+    const newPreviews = newFiles.map((file) => URL.createObjectURL(file));
     setGalleryFiles((prev) => [...prev, ...newFiles]);
-
-    // Create previews
-    newFiles.forEach((file) => {
-      const preview = URL.createObjectURL(file);
-      setGalleryPreviews((prev) => [...prev, preview]);
-    });
+    setGalleryPreviews((prev) => [...prev, ...newPreviews]);
   };
 
   const removeGalleryFile = (index: number) => {
-    setGalleryFiles((prev) => prev.filter((_, i) => i !== index));
-    setGalleryPreviews((prev) => {
-      // Revoke the URL to prevent memory leaks
-      URL.revokeObjectURL(prev[index]);
-      return prev.filter((_, i) => i !== index);
-    });
+    // Revoke outside the updater: StrictMode runs updaters twice.
+    const { removed } = splitAt(galleryPreviews, index);
+    if (removed) {
+      URL.revokeObjectURL(removed);
+    }
+    setGalleryFiles((prev) => splitAt(prev, index).rest);
+    setGalleryPreviews((prev) => splitAt(prev, index).rest);
   };
 
   const removeExistingGallery = (galleryId: number) => {
@@ -570,7 +575,7 @@ const DestinationForm: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => removeExistingGallery(gallery.id)}
-                        className="absolute top-2 right-2 inline-flex items-center justify-center h-7 w-7 rounded-full bg-red-600 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="absolute top-2 right-2 inline-flex items-center justify-center h-7 w-7 rounded-full bg-red-600 text-white shadow hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-red-600"
                         aria-label="Hapus gambar"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -596,7 +601,7 @@ const DestinationForm: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => removeGalleryFile(index)}
-                        className="absolute top-2 right-2 inline-flex items-center justify-center h-7 w-7 rounded-full bg-red-600 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="absolute top-2 right-2 inline-flex items-center justify-center h-7 w-7 rounded-full bg-red-600 text-white shadow hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-red-600"
                         aria-label="Hapus gambar"
                       >
                         <Trash2 className="h-4 w-4" />
