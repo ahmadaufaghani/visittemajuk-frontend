@@ -7,6 +7,7 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ProtectedRoute from './components/admin/ProtectedRoute';
 import AdminLayout from './components/admin/AdminLayout';
+import ConfirmDialogHost from './components/ConfirmDialogHost';
 import Home from './pages/Home';
 import Destinations from './pages/Destinations';
 import DestinationDetail from './pages/DestinationDetail';
@@ -107,6 +108,7 @@ function App() {
           </Route>
         </Routes>
       </Router>
+      <ConfirmDialogHost />
       <Toaster
         position="top-right"
         toastOptions={{

@@ -1,37 +1,15 @@
-import { confirmAlert } from 'react-confirm-alert';
-import 'react-confirm-alert/src/react-confirm-alert.css';
+import { createConfirmStore, type ConfirmOptions } from './confirmStore';
 
-interface ConfirmOptions {
-  title?: string;
-  message: string;
-  onConfirm: () => void;
-  onCancel?: () => void;
-  confirmText?: string;
-  cancelText?: string;
-}
+export type { ConfirmOptions } from './confirmStore';
 
-export const showConfirm = ({
-  title = 'Konfirmasi',
-  message,
-  onConfirm,
-  onCancel,
-  confirmText = 'Ya',
-  cancelText = 'Batal',
-}: ConfirmOptions): void => {
-  confirmAlert({
-    title,
-    message,
-    buttons: [
-      {
-        label: confirmText,
-        onClick: onConfirm,
-      },
-      {
-        label: cancelText,
-        onClick: onCancel ?? (() => {}),
-      },
-    ],
-    closeOnEscape: true,
-    closeOnClickOutside: true,
-  });
+/** The one store rendered by ConfirmDialogHost, mounted once at the app root. */
+export const confirmStore = createConfirmStore();
+
+/**
+ * Opens a confirmation dialog. Confirm runs `onConfirm`; Batal, Escape, and a
+ * backdrop click run `onCancel`. A dialog that is still open when this is
+ * called again is cancelled first.
+ */
+export const showConfirm = (options: ConfirmOptions): void => {
+  confirmStore.show(options);
 };
