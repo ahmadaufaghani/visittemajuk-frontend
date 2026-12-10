@@ -9,13 +9,14 @@ export function resolveStoredSessionChange(
   activeToken: string | null,
   storedToken: string | null,
 ): StoredSessionChange {
-  const stored = storedToken || null;
+  // An empty stored value means no session, like a removed key.
+  const normalizedStoredToken = storedToken || null;
 
-  if (stored === activeToken) {
+  if (normalizedStoredToken === activeToken) {
     return 'ignore';
   }
 
-  if (stored === null) {
+  if (normalizedStoredToken === null) {
     return activeToken ? 'clear' : 'ignore';
   }
 
