@@ -65,6 +65,7 @@ import {
   type SiteSettingsTabKey,
   type SocialFieldKey,
 } from '../../../utils/siteSettingsHelpers';
+import { toSafeHttpUrl } from '../../../utils/safeHttpUrl';
 import toast from 'react-hot-toast';
 
 const PAGE_OPTIONS = [
@@ -80,6 +81,25 @@ const FEATURE_ICONS = ['Map', 'MapPin', 'Utensils', 'Camera', 'Compass', 'Bus', 
 
 const ICON_COMPONENTS: Record<string, React.ComponentType<{ className?: string }>> = {
   Map, MapPin, Utensils, Camera, Compass, Bus, Bed,
+};
+
+const INVALID_SOCIAL_URL_MESSAGE = 'URL harus menggunakan protokol http:// atau https:// yang valid.';
+
+const SocialUrlCell: React.FC<{ url: string }> = ({ url }) => {
+  const safeUrl = toSafeHttpUrl(url);
+  if (safeUrl) {
+    return (
+      <a href={safeUrl} target="_blank" rel="noopener noreferrer"
+        className="text-primary hover:underline">{url}</a>
+    );
+  }
+
+  return (
+    <span className="text-gray-500" title={INVALID_SOCIAL_URL_MESSAGE}>
+      <span className="mr-1 rounded bg-red-50 px-1 text-xs font-medium text-red-700">URL tidak valid</span>
+      {url}
+    </span>
+  );
 };
 
 const SOCIAL_PLATFORMS: FooterSocialPlatform[] = [
@@ -667,6 +687,10 @@ const SiteSettingsPage: React.FC = () => {
     setSocialFieldErrors({});
     if (!socialForm.url.trim()) {
       setSocialFormError('URL wajib diisi.');
+      return;
+    }
+    if (!toSafeHttpUrl(socialForm.url)) {
+      setSocialFieldErrors({ url: [INVALID_SOCIAL_URL_MESSAGE] });
       return;
     }
 
@@ -1302,8 +1326,7 @@ const SiteSettingsPage: React.FC = () => {
                       </td>
                       <td className="px-3 py-2 text-sm text-gray-700">{s.label || '-'}</td>
                       <td className="px-3 py-2 text-sm text-gray-700 max-w-[200px] truncate">
-                        <a href={s.url} target="_blank" rel="noopener noreferrer"
-                          className="text-primary hover:underline">{s.url}</a>
+                        <SocialUrlCell url={s.url} />
                       </td>
                       <td className="px-3 py-2 text-sm text-gray-700">{s.order}</td>
                       <td className="px-3 py-2 text-sm text-right">

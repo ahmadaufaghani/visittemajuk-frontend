@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { MapPin, Phone, Mail, Instagram, Facebook, Twitter, Youtube, Music2, AtSign } from 'lucide-react';
 import { useFooterSocials } from '../hooks/useFooterSocials';
 import { useSiteSettings } from '../hooks/useSiteSettings';
+import { toSafeHttpUrl } from '../utils/safeHttpUrl';
 
 const FALLBACK_TAGLINE = 'Jelajahi keindahan alam Temajuk, destinasi wisata eksotis di ujung barat Indonesia.';
 const FALLBACK_BRAND_TEXT = 'Visit Temajuk';
@@ -41,6 +42,10 @@ const Footer: React.FC = () => {
   const address = contact?.address?.trim() || FALLBACK_ADDRESS;
   const phone = contact?.phone?.trim() || FALLBACK_PHONE;
   const email = contact?.email?.trim() || FALLBACK_EMAIL;
+  const safeSocials = socials.flatMap((social) => {
+    const safeUrl = toSafeHttpUrl(social.url);
+    return safeUrl ? [{ ...social, safeUrl }] : [];
+  });
 
   return (
     <footer className="bg-primary text-white">
@@ -55,14 +60,14 @@ const Footer: React.FC = () => {
             </div>
             <p className="text-gray-300 mb-4">{tagline}</p>
 
-            {!isLoadingSocials && socials.length > 0 ? (
+            {!isLoadingSocials && safeSocials.length > 0 ? (
               <div className="flex space-x-4 flex-wrap gap-y-2">
-                {socials.map((social) => {
+                {safeSocials.map((social) => {
                   const Icon = platformIcons[social.platform] ?? AtSign;
                   return (
                     <a
                       key={social.id}
-                      href={social.url}
+                      href={social.safeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={social.label || social.platform}
