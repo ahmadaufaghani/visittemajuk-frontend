@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useLocation } from 'react-router-dom';
 import { getDestination } from '../services/destinationsApi';
-import type { DestinationGalleryImage } from '../types/destination';
 import {
-  destinationLoadFailure,
-  destinationLoadSuccess,
+  destinationLoadFromError,
+  destinationLoadFromData,
   type DestinationLoadState,
 } from '../utils/destinationLoad';
 import { storageUrl } from '../utils/storageUrl';
@@ -41,12 +40,12 @@ const DestinationDetail: React.FC = () => {
     getDestination(slug)
       .then((data) => {
         if (isActive) {
-          setLoad(destinationLoadSuccess(data));
+          setLoad(destinationLoadFromData(data));
         }
       })
       .catch((error: unknown) => {
         if (isActive) {
-          setLoad(destinationLoadFailure(error));
+          setLoad(destinationLoadFromError(error));
         }
       });
 
@@ -123,7 +122,7 @@ const DestinationDetail: React.FC = () => {
   }
 
   const heroImageUrl = storageUrl(destination.image);
-  const galleries: DestinationGalleryImage[] = destination.galleries;
+  const { galleries } = destination;
 
   return (
     <div className="min-h-screen pt-20">

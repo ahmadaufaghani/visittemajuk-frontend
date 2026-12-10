@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  destinationLoadFailure,
-  destinationLoadSuccess,
+  destinationLoadFromError,
+  destinationLoadFromData,
 } from '../../src/utils/destinationLoad.ts';
 
 class FakeApiError extends Error {
@@ -32,40 +32,40 @@ const destination = {
   galleries: [{ id: 1, image: 'destinations/g.jpg', sort_order: 0 }],
 };
 
-describe('destinationLoadFailure', () => {
+describe('destinationLoadFromError', () => {
   it('treats an ApiError 404 as not found', () => {
-    assert.deepEqual(destinationLoadFailure(new FakeApiError(404)), { status: 'not-found' });
+    assert.deepEqual(destinationLoadFromError(new FakeApiError(404)), { status: 'not-found' });
   });
 
   for (const status of [500, 429, 503, 401]) {
     it(`treats an ApiError ${status} as a failed load`, () => {
-      assert.deepEqual(destinationLoadFailure(new FakeApiError(status)), { status: 'failed' });
+      assert.deepEqual(destinationLoadFromError(new FakeApiError(status)), { status: 'failed' });
     });
   }
 
   it('treats a network TypeError as a failed load', () => {
-    assert.deepEqual(destinationLoadFailure(new TypeError('Failed to fetch')), { status: 'failed' });
+    assert.deepEqual(destinationLoadFromError(new TypeError('Failed to fetch')), { status: 'failed' });
   });
 
   it('treats a JSON SyntaxError as a failed load', () => {
-    assert.deepEqual(destinationLoadFailure(new SyntaxError('Unexpected token <')), {
+    assert.deepEqual(destinationLoadFromError(new SyntaxError('Unexpected token <')), {
       status: 'failed',
     });
   });
 
   it('does not treat a non-ApiError carrying status 404 as not found', () => {
     const error = Object.assign(new Error('boom'), { status: 404 });
-    assert.deepEqual(destinationLoadFailure(error), { status: 'failed' });
+    assert.deepEqual(destinationLoadFromError(error), { status: 'failed' });
   });
 
   it('treats a non-error rejection as a failed load', () => {
-    assert.deepEqual(destinationLoadFailure('nope'), { status: 'failed' });
+    assert.deepEqual(destinationLoadFromError('nope'), { status: 'failed' });
   });
 });
 
-describe('destinationLoadSuccess', () => {
+describe('destinationLoadFromData', () => {
   it('returns a well-formed destination unchanged', () => {
-    assert.deepEqual(destinationLoadSuccess(destination), { status: 'loaded', destination });
+    assert.deepEqual(destinationLoadFromData(destination), { status: 'loaded', destination });
   });
 
   for (const [label, data] of [
@@ -77,7 +77,7 @@ describe('destinationLoadSuccess', () => {
     ['a number', 42],
   ] as const) {
     it(`treats ${label} as a failed load`, () => {
-      assert.deepEqual(destinationLoadSuccess(data), { status: 'failed' });
+      assert.deepEqual(destinationLoadFromData(data), { status: 'failed' });
     });
   }
 
@@ -89,7 +89,7 @@ describe('destinationLoadSuccess', () => {
     delete rest.tips;
     const malformed = { ...rest, activities: 'Berenang', tips: null };
 
-    assert.deepEqual(destinationLoadSuccess(malformed), {
+    assert.deepEqual(destinationLoadFromData(malformed), {
       status: 'loaded',
       destination: { ...rest, galleries: [], facilities: [], activities: [], tips: [] },
     });

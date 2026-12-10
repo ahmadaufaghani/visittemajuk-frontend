@@ -16,7 +16,7 @@ function isApiNotFound(error: unknown): boolean {
   );
 }
 
-export function destinationLoadFailure(error: unknown): DestinationLoadState {
+export function destinationLoadFromError(error: unknown): DestinationLoadState {
   return isApiNotFound(error) ? { status: 'not-found' } : { status: 'failed' };
 }
 
@@ -24,7 +24,7 @@ function arrayOrEmpty<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
 }
 
-export function destinationLoadSuccess(data: unknown): DestinationLoadState {
+export function destinationLoadFromData(data: unknown): DestinationLoadState {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
     return { status: 'failed' };
   }
