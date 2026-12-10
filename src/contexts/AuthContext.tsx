@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getCurrentUser,
   loginRequest,
@@ -31,8 +31,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // Updated synchronously with every session change, so a 401 that arrives right after
+  // the token changes is compared with the current token, not the one from the last render.
+  const tokenRef = useRef<string | null>(null);
 
   const clearSession = useCallback(() => {
+    tokenRef.current = null;
     setToken(null);
     setUser(null);
     localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -40,13 +44,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const updateSession = useCallback((auth: AuthPayload) => {
+    tokenRef.current = auth.token;
     setUser(auth.user);
     setToken(auth.token);
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(auth.user));
     localStorage.setItem(TOKEN_STORAGE_KEY, auth.token);
   }, []);
 
-  useEffect(() => setUnauthorizedHandler(clearSession), [clearSession]);
+  useEffect(
+    () =>
+      setUnauthorizedHandler((requestToken) => {
+        if (requestToken === tokenRef.current) {
+          clearSession();
+        }
+      }),
+    [clearSession],
+  );
 
   useEffect(() => {
     const savedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -56,6 +69,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
+    tokenRef.current = savedToken;
     setToken(savedToken);
     setUser(storedUser());
 
@@ -65,7 +79,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(currentUser));
       })
       .catch((saveError: unknown) => {
-        if (saveError instanceof ApiError && saveError.status === 401) {
+        if (
+          saveError instanceof ApiError &&
+          (saveError.status === 401 || saveError.status === 403) &&
+          tokenRef.current === savedToken
+        ) {
           clearSession();
         }
       })
@@ -89,12 +107,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
-    const currentToken = token;
+    const currentToken = tokenRef.current;
 
     clearSession();
 
     if (currentToken) {
-      void logoutRequest(currentToken);
+      // The session is already cleared locally; a revoked or expired token makes this fail.
+      logoutRequest(currentToken).catch(() => {});
     }
   };
 

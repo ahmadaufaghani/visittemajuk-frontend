@@ -4,6 +4,7 @@ import {
   destinationLoadFromError,
   destinationLoadFromData,
 } from '../../src/utils/destinationLoad.ts';
+import { parseApiResponse } from '../../src/lib/apiResponse.ts';
 
 class FakeApiError extends Error {
   readonly status: number;
@@ -35,6 +36,28 @@ const destination = {
 describe('destinationLoadFromError', () => {
   it('treats an ApiError 404 as not found', () => {
     assert.deepEqual(destinationLoadFromError(new FakeApiError(404)), { status: 'not-found' });
+  });
+
+  it('treats a 404 ApiError from the response mapper as not found', async () => {
+    const response = Response.json(
+      { success: false, message: 'Destinasi tidak ditemukan.', data: null },
+      { status: 404 },
+    );
+    const error = await parseApiResponse(response).then(
+      () => assert.fail('expected parseApiResponse to reject'),
+      (rejection: unknown) => rejection,
+    );
+
+    assert.deepEqual(destinationLoadFromError(error), { status: 'not-found' });
+  });
+
+  it('treats an HTML 502 ApiError from the response mapper as a failed load', async () => {
+    const error = await parseApiResponse(new Response('<html></html>', { status: 502 })).then(
+      () => assert.fail('expected parseApiResponse to reject'),
+      (rejection: unknown) => rejection,
+    );
+
+    assert.deepEqual(destinationLoadFromError(error), { status: 'failed' });
   });
 
   for (const status of [500, 429, 503, 401]) {

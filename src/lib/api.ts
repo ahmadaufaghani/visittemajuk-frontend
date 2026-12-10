@@ -1,10 +1,6 @@
-interface ApiEnvelope<T, M = unknown> {
-  success: boolean;
-  message: string;
-  data: T;
-  meta?: M;
-  errors?: Record<string, string[]>;
-}
+import { parseApiResponse, type ApiEnvelope } from './apiResponse';
+
+export { ApiError, type ApiEnvelope } from './apiResponse';
 
 const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
 const defaultApiBaseUrl = import.meta.env.DEV
@@ -18,9 +14,11 @@ interface ApiRequestOptions {
   token?: string | null;
 }
 
-let unauthorizedHandler: (() => void) | null = null;
+type UnauthorizedHandler = (requestToken: string) => void;
 
-export function setUnauthorizedHandler(handler: (() => void) | null): () => void {
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): () => void {
   unauthorizedHandler = handler;
 
   return () => {
@@ -28,20 +26,6 @@ export function setUnauthorizedHandler(handler: (() => void) | null): () => void
       unauthorizedHandler = null;
     }
   };
-}
-
-export class ApiError extends Error {
-  readonly status: number;
-  readonly errors?: Record<string, string[]>;
-  readonly headers: Headers;
-
-  constructor(message: string, status: number, errors?: Record<string, string[]>, headers?: Headers) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.errors = errors;
-    this.headers = headers ?? new Headers();
-  }
 }
 
 export async function apiRequest<T, M = unknown>(
@@ -76,15 +60,9 @@ export async function apiRequest<T, M = unknown>(
       JSON.stringify(options.body)),
   });
 
-  const payload = (await response.json()) as ApiEnvelope<T, M>;
-
-  if (response.status === 401) {
-    unauthorizedHandler?.();
+  if (response.status === 401 && options.token) {
+    unauthorizedHandler?.(options.token);
   }
 
-  if (!response.ok || !payload.success) {
-    throw new ApiError(payload.message, response.status, payload.errors, response.headers);
-  }
-
-  return payload;
+  return parseApiResponse<T, M>(response);
 }
