@@ -7,6 +7,9 @@ function ConfirmDialog({ request }: { request: ConfirmRequest }) {
   const titleId = useId();
   const messageId = useId();
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  // A press that starts inside the panel and ends on the backdrop (e.g. while
+  // selecting text) must not count as a backdrop click.
+  const pressedOnBackdropRef = useRef(false);
   const cancel = () => confirmStore.cancel(request.id);
   const dialogRef = useModalDialog<HTMLDivElement>({
     isOpen: true,
@@ -17,10 +20,14 @@ function ConfirmDialog({ request }: { request: ConfirmRequest }) {
   return (
     <div
       className="fixed inset-0 z-[60] flex bg-black/40 p-4"
+      onPointerDown={(event) => {
+        pressedOnBackdropRef.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) {
+        if (pressedOnBackdropRef.current && event.target === event.currentTarget) {
           cancel();
         }
+        pressedOnBackdropRef.current = false;
       }}
     >
       <div
