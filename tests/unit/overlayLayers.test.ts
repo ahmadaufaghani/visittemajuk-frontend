@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { sidebarDrawerClass, sidebarLayerClass } from '../../src/utils/overlayLayers.ts';
+import {
+  desktopBreakpointCrossing,
+  sidebarDrawerClass,
+  sidebarLayerClass,
+} from '../../src/utils/overlayLayers.ts';
 
 describe('sidebarLayerClass', () => {
   it('drops the sidebar below the backdrop while a dialog form is open', () => {
@@ -38,5 +42,35 @@ describe('sidebarDrawerClass', () => {
 
   it('ignores a stale sidebar flag once the overlay is closed', () => {
     assert.equal(sidebarDrawerClass({ status: false, statusSideBarMobile: true }), '-translate-x-full');
+  });
+});
+
+describe('desktopBreakpointCrossing', () => {
+  it('closes the drawer and the backdrop when widening past the breakpoint with no dialog form open', () => {
+    assert.deepEqual(desktopBreakpointCrossing({ matches: true, statusDialogForm: false }), {
+      closeSideBarMobile: true,
+      closeBackdrop: true,
+    });
+  });
+
+  it('closes the drawer but keeps the backdrop of an open dialog form when widening past the breakpoint', () => {
+    assert.deepEqual(desktopBreakpointCrossing({ matches: true, statusDialogForm: true }), {
+      closeSideBarMobile: true,
+      closeBackdrop: false,
+    });
+  });
+
+  it('changes nothing when narrowing below the breakpoint with no dialog form open', () => {
+    assert.deepEqual(desktopBreakpointCrossing({ matches: false, statusDialogForm: false }), {
+      closeSideBarMobile: false,
+      closeBackdrop: false,
+    });
+  });
+
+  it('changes nothing when narrowing below the breakpoint with a dialog form open', () => {
+    assert.deepEqual(desktopBreakpointCrossing({ matches: false, statusDialogForm: true }), {
+      closeSideBarMobile: false,
+      closeBackdrop: false,
+    });
   });
 });

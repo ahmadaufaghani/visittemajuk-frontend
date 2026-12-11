@@ -23,8 +23,15 @@ import {
   Paperclip,
 } from 'lucide-react';
 import { useOverlay } from '../../contexts/OverlayContext';
-import { sidebarDrawerClass, sidebarLayerClass } from '../../utils/overlayLayers';
+import {
+  desktopBreakpointCrossing,
+  sidebarDrawerClass,
+  sidebarLayerClass,
+} from '../../utils/overlayLayers';
 import ChangePasswordModal from './ChangePasswordModal';
+
+// Matches Tailwind's `xl:` breakpoint, where the sidebar stops being a drawer.
+const DESKTOP_MIN_WIDTH_PX = 1280;
 
 const AdminLayout: React.FC = () => {
   const { user, logout } = useAuth();
@@ -34,7 +41,7 @@ const AdminLayout: React.FC = () => {
   const [idOpenedSubMenu, setIdOpenedSubMenu] = useState<number>(0);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const overlay = useOverlay();
-  const { changeStatus, changeStatusSideBarMobile, changeStatusDialogForm } = overlay;
+  const { changeStatus, changeStatusSideBarMobile, changeStatusDialogForm, statusDialogForm } = overlay;
 
   // Runs before paint so a dialog or backdrop left open on the previous route
   // (for example after the browser Back button) never shows for a frame.
@@ -144,13 +151,20 @@ const AdminLayout: React.FC = () => {
     },
   ], []);
 
-  window.addEventListener('resize', () => {
-    if(window.innerWidth >= 1280) {
-      overlay.changeStatusSideBarMobile(false);
-      overlay.changeStatusDialogForm(false);
-      overlay.changeStatus(false);
-    }
-  });
+  useEffect(() => {
+    const desktopQuery = window.matchMedia(`(min-width: ${DESKTOP_MIN_WIDTH_PX}px)`);
+    const handleBreakpointChange = (event: MediaQueryListEvent) => {
+      const { closeSideBarMobile, closeBackdrop } = desktopBreakpointCrossing({
+        matches: event.matches,
+        statusDialogForm,
+      });
+      if (closeSideBarMobile) changeStatusSideBarMobile(false);
+      if (closeBackdrop) changeStatus(false);
+    };
+
+    desktopQuery.addEventListener('change', handleBreakpointChange);
+    return () => desktopQuery.removeEventListener('change', handleBreakpointChange);
+  }, [statusDialogForm, changeStatus, changeStatusSideBarMobile]);
 
   useEffect(() => {
     const subMenu = location.pathname.split("/")[3];

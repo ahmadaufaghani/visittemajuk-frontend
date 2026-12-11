@@ -33,3 +33,30 @@ export function sidebarDrawerClass({
 }: DrawerFlags): 'translate-x-0 shadow-lg' | '-translate-x-full' {
   return status && statusSideBarMobile ? 'translate-x-0 shadow-lg' : '-translate-x-full';
 }
+
+interface BreakpointCrossing {
+  /** Whether the viewport is now at or above the desktop (xl) breakpoint. */
+  matches: boolean;
+  statusDialogForm: boolean;
+}
+
+interface BreakpointCrossingActions {
+  closeSideBarMobile: boolean;
+  closeBackdrop: boolean;
+}
+
+/**
+ * What to close when the viewport crosses the desktop breakpoint. Widening
+ * past it closes the mobile drawer, since the sidebar is always shown there.
+ * The backdrop flag is shared with the list pages' dialog forms, so it is
+ * cleared only when no dialog form is open. Narrowing below it changes nothing.
+ */
+export function desktopBreakpointCrossing({
+  matches,
+  statusDialogForm,
+}: BreakpointCrossing): BreakpointCrossingActions {
+  if (!matches) {
+    return { closeSideBarMobile: false, closeBackdrop: false };
+  }
+  return { closeSideBarMobile: true, closeBackdrop: !statusDialogForm };
+}
