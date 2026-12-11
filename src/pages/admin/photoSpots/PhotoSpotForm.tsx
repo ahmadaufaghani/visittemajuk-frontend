@@ -82,19 +82,19 @@ const PhotoSpotForm: React.FC = () => {
           return;
         }
 
-        const res = load.photoSpot;
-        setPhotoSpotId(res.id);
-        setTitle(res.title);
-        setDescription(res.description);
-        setFullDescription(res.full_description);
-        setImage(res.image);
-        setCategory(res.category);
-        setBestHour(res.bestHour);
-        setLocation(res.location);
-        setLocationMap(res.location_map ?? '');
-        setNearestAttraction(editableListRows(res.nearestAttraction));
-        setTips(editableListRows(res.tips));
-        setGalleriesUpdate(res.photo_spot_galleries);
+        const photoSpot = load.photoSpot;
+        setPhotoSpotId(photoSpot.id);
+        setTitle(photoSpot.title);
+        setDescription(photoSpot.description);
+        setFullDescription(photoSpot.full_description);
+        setImage(photoSpot.image);
+        setCategory(photoSpot.category);
+        setBestHour(photoSpot.bestHour);
+        setLocation(photoSpot.location);
+        setLocationMap(photoSpot.location_map ?? '');
+        setNearestAttraction(editableListRows(photoSpot.nearestAttraction));
+        setTips(editableListRows(photoSpot.tips));
+        setGalleriesUpdate(photoSpot.photo_spot_galleries);
         setLoadStatus('loaded');
       })
       .catch((err: unknown) => {
