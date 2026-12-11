@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Plus, Trash2, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { useAuth } from '../../../contexts/authContextValue';
 import { ApiError } from '../../../lib/api';
 import {
@@ -18,6 +18,12 @@ import { storageUrl } from '../../../utils/storageUrl';
 import { appendArrayField, editableListRows } from '../../../utils/formListFields';
 import { galleryUploadErrorMessage, uploadGallerySlots } from '../../../utils/gallerySlots';
 import { useGallerySlots } from '../../../hooks/useGallerySlots';
+import { photoSpotLoadFromData, photoSpotLoadFromError } from '../../../utils/photoSpotLoad';
+import { showConfirm } from '../../../utils/confirm';
+
+const LIST_PATH = '/admin/photo-spots';
+
+type LoadStatus = 'loading' | 'loaded' | 'not-found' | 'error';
 
 const PhotoSpotForm: React.FC = () => {
   const { id } = useParams();
@@ -25,6 +31,12 @@ const PhotoSpotForm: React.FC = () => {
   const isEdit = !!id;
   const { token } = useAuth();
   const handleApiError = useApiErrorHandler();
+  // The handler's identity follows navigate(); keep it out of the load effect's deps
+  // so it cannot re-run (and reload the form) on its own.
+  const handleApiErrorRef = useRef(handleApiError);
+  useEffect(() => {
+    handleApiErrorRef.current = handleApiError;
+  }, [handleApiError]);
 
   const categoryOptions = ['Pantai', 'Alam', 'Pegunungan', 'Landmark', 'Teluk'];
 
@@ -42,13 +54,35 @@ const PhotoSpotForm: React.FC = () => {
   const [tips, setTips] = useState<string[]>(['']);
   const gallerySlots = useGallerySlots(id);
   const [galleriesUpdate, setGalleriesUpdate] = useState<PhotoSpotGallery[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [loadStatus, setLoadStatus] = useState<LoadStatus>(isEdit ? 'loading' : 'loaded');
+  const [reloadKey, setReloadKey] = useState(0);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [deletingGalleryIds, setDeletingGalleryIds] = useState<ReadonlySet<number>>(new Set());
+  // Mirrors deletingGalleryIds synchronously, so a second click before the re-render is ignored.
+  const deletingGalleryIdsRef = useRef<Set<number>>(new Set());
 
-  const showPhotoSpot = async (photoSpotIdValue: string) => {
-    setIsLoading(true);
-    getPhotoSpot(photoSpotIdValue)
-      .then((res) => {
+  // Gallery slots live in useGallerySlots and are not touched here, so loading or reloading
+  // a record keeps the files the admin has picked but not uploaded yet.
+  useEffect(() => {
+    if (!isEdit || !id) {
+      setLoadStatus('loaded');
+      return undefined;
+    }
+
+    let isActive = true;
+    setLoadStatus('loading');
+
+    getPhotoSpot(id)
+      .then((data: unknown) => {
+        if (!isActive) return;
+
+        const load = photoSpotLoadFromData(data);
+        if (load.status !== 'loaded') {
+          setLoadStatus('error');
+          return;
+        }
+
+        const res = load.photoSpot;
         setPhotoSpotId(res.id);
         setTitle(res.title);
         setDescription(res.description);
@@ -60,20 +94,28 @@ const PhotoSpotForm: React.FC = () => {
         setLocationMap(res.location_map ?? '');
         setNearestAttraction(editableListRows(res.nearestAttraction));
         setTips(editableListRows(res.tips));
-        setGalleriesUpdate(res.photo_spot_galleries ?? []);
-        setIsLoading(false);
+        setGalleriesUpdate(res.photo_spot_galleries);
+        setLoadStatus('loaded');
       })
-      .catch((err) => {
-        console.error(err);
-        setIsLoading(false);
-      });
-  };
+      .catch((err: unknown) => {
+        if (!isActive) return;
 
-  useEffect(() => {
-    if (isEdit && id) {
-      showPhotoSpot(id);
-    }
-  }, [isEdit, id]);
+        if (photoSpotLoadFromError(err).status === 'not-found') {
+          setLoadStatus('not-found');
+          return;
+        }
+
+        handleApiErrorRef.current(err);
+        // A 401 sends the admin to the login page, so there is no error card to show.
+        if (!(err instanceof ApiError && err.status === 401)) {
+          setLoadStatus('error');
+        }
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [isEdit, id, reloadKey]);
 
   useEffect(() => {
     return () => {
@@ -114,18 +156,47 @@ const PhotoSpotForm: React.FC = () => {
       (err) => galleryUploadErrorMessage(err instanceof ApiError ? err : null)
     );
 
+  const setGalleryDeleting = (galleryId: number, isDeleting: boolean) => {
+    const next = new Set(deletingGalleryIdsRef.current);
+    if (isDeleting) {
+      next.add(galleryId);
+    } else {
+      next.delete(galleryId);
+    }
+    deletingGalleryIdsRef.current = next;
+    setDeletingGalleryIds(next);
+  };
+
+  const deleteGallery = async (galleryId: number) => {
+    if (deletingGalleryIdsRef.current.has(galleryId)) return;
+    if (!token) {
+      toast.error('Sesi admin tidak valid.');
+      return;
+    }
+
+    setGalleryDeleting(galleryId, true);
+    try {
+      await deletePhotoSpotGallery(galleryId, token);
+      toast.success('Galeri berhasil dihapus.');
+      setGalleriesUpdate((prev) => prev.filter((item) => item.id !== galleryId));
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setGalleryDeleting(galleryId, false);
+    }
+  };
+
   const handleDeleteGallery = (galleryId: number) => {
-    deletePhotoSpotGallery(galleryId, token as string)
-      .then(() => {
-        toast.success('Galeri berhasil dihapus.');
-        setGalleriesUpdate((prev) => prev.filter((item) => item.id !== galleryId));
-      })
-      .catch((err) => {
-        if (err instanceof ApiError) {
-          toast.error(`Galeri gagal dihapus. Error: ${err.message}`);
-          console.error(err.errors);
-        }
-      });
+    if (deletingGalleryIdsRef.current.has(galleryId)) return;
+
+    showConfirm({
+      title: 'Hapus gambar galeri',
+      message: 'Gambar ini akan dihapus permanen dari galeri spot foto.',
+      confirmText: 'Hapus',
+      onConfirm: () => {
+        void deleteGallery(galleryId);
+      },
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -142,6 +213,7 @@ const PhotoSpotForm: React.FC = () => {
       toast.error('Sesi admin tidak valid.');
       return;
     }
+    if (isEdit && loadStatus !== 'loaded') return;
 
     setIsSaving(true);
     const isSameRecord = gallerySlots.trackSave();
@@ -196,14 +268,71 @@ const PhotoSpotForm: React.FC = () => {
     setNearestAttraction(nearestAttraction.filter((_, i) => i !== index));
   const removeArrayItemTips = (index: number) => setTips(tips.filter((_, i) => i !== index));
 
+  if (loadStatus === 'not-found' || loadStatus === 'error') {
+    const isNotFound = loadStatus === 'not-found';
+
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center">
+          <button
+            type="button"
+            onClick={() => navigate(LIST_PATH)}
+            aria-label="Kembali ke daftar spot foto"
+            className="mr-4 p-2 text-gray-600 hover:text-gray-800"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <h1 className="text-lg md:text-2xl font-bold text-gray-800">Edit Spot Foto</h1>
+        </div>
+        <div
+          role="alert"
+          className="bg-white rounded-lg shadow-sm border border-red-200 p-8 text-center space-y-4"
+        >
+          <div className="w-14 h-14 bg-red-50 rounded-full flex items-center justify-center mx-auto">
+            <AlertCircle className="h-7 w-7 text-red-600" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold text-gray-800">
+              {isNotFound ? 'Spot foto tidak ditemukan.' : 'Gagal memuat spot foto.'}
+            </h2>
+            <p className="text-sm text-gray-600">
+              {isNotFound
+                ? 'Data yang ingin diedit tidak tersedia atau sudah dihapus.'
+                : 'Terjadi kesalahan saat memuat data. Periksa koneksi lalu coba lagi.'}
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row justify-center gap-3">
+            {!isNotFound && (
+              <button
+                type="button"
+                onClick={() => setReloadKey((key) => key + 1)}
+                className="inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark text-white font-medium px-5 py-2 rounded-md transition-colors duration-200"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Coba Lagi
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => navigate(LIST_PATH)}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors"
+            >
+              Kembali ke Daftar Spot Foto
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      {!isLoading ? (
+      {loadStatus === 'loaded' ? (
         <>
           <div className="flex items-center justify-between">
             <div className="flex items-center">
               <button
-                onClick={() => navigate('/admin/photo-spots')}
+                onClick={() => navigate(LIST_PATH)}
                 className="mr-4 p-2 text-gray-600 hover:text-gray-800"
               >
                 <ArrowLeft className="h-5 w-5" />
@@ -435,8 +564,10 @@ const PhotoSpotForm: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleDeleteGallery(gallery.id)}
-                        className="absolute top-2 right-2 rounded-full bg-white p-2 text-red-600 shadow"
+                        disabled={deletingGalleryIds.has(gallery.id)}
+                        className="absolute top-2 right-2 rounded-full bg-white p-2 text-red-600 shadow disabled:opacity-50 disabled:cursor-not-allowed"
                         title="Hapus galeri"
+                        aria-label={`Hapus gambar galeri ${gallery.id}`}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -501,7 +632,7 @@ const PhotoSpotForm: React.FC = () => {
         </>
       ) : (
         <div className="flex flex-col items-center py-12">
-          <PuffLoader color={'#4B5563'} loading={isLoading} size={40} className="mb-6" />
+          <PuffLoader color={'#4B5563'} loading size={40} className="mb-6" />
           <p className="text-gray-500">Memuat data spot foto...</p>
         </div>
       )}

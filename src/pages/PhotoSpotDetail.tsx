@@ -1,38 +1,56 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Camera, Clock, CornerDownRight, MapPin } from 'lucide-react';
+import { ArrowLeft, Camera, Clock, CornerDownRight, MapPin, RotateCcw } from 'lucide-react';
 import Slider from 'react-slick';
 import { useAuth } from '../contexts/authContextValue';
 import { getPhotoSpot } from '../services/photoSpotsApi';
-import type { PhotoSpot } from '../types/photoSpot';
 import { storageUrl } from '../utils/storageUrl';
-import { useApiErrorHandler } from '../hooks/useApiErrorHandler';
+import {
+  photoSpotLoadFromData,
+  photoSpotLoadFromError,
+  type PhotoSpotLoadState,
+} from '../utils/photoSpotLoad';
 
 const PhotoSpotDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const [photoSpot, setPhotoSpot] = useState<PhotoSpot | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<boolean>(false);
+  const [load, setLoad] = useState<PhotoSpotLoadState>({ status: 'loading' });
+  const [reloadKey, setReloadKey] = useState(0);
   const user = useAuth();
-  const handleApiError = useApiErrorHandler();
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    setIsLoading(true);
-    setError(false);
-
-    getPhotoSpot(String(id))
-      .then((res) => {
-        setPhotoSpot(res);
-      })
-      .catch((err) => {
-        setError(true);
-        handleApiError(err);
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
   }, [id]);
+
+  useEffect(() => {
+    let isActive = true;
+
+    if (!id) {
+      setLoad({ status: 'not-found' });
+      return () => {
+        isActive = false;
+      };
+    }
+
+    setLoad({ status: 'loading' });
+
+    getPhotoSpot(id)
+      .then((data: unknown) => {
+        if (isActive) {
+          setLoad(photoSpotLoadFromData(data));
+        }
+      })
+      .catch((error: unknown) => {
+        if (isActive) {
+          setLoad(photoSpotLoadFromError(error));
+        }
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [id, reloadKey]);
+
+  const photoSpot = load.status === 'loaded' ? load.photoSpot : null;
 
   const sliderSettings = {
     dots: true,
@@ -50,7 +68,7 @@ const PhotoSpotDetail: React.FC = () => {
       : [photoSpot.image]
     : [];
 
-  if (isLoading) {
+  if (load.status === 'loading') {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center">
         <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mb-4" />
@@ -59,19 +77,47 @@ const PhotoSpotDetail: React.FC = () => {
     );
   }
 
-  if (error || !photoSpot) {
+  const backToListLink = (
+    <Link
+      to="/foto"
+      className="inline-flex items-center bg-primary hover:bg-primary-dark text-white font-medium px-6 py-3 rounded-md shadow transition-colors duration-300"
+    >
+      <ArrowLeft className="mr-2 h-5 w-5" />
+      Kembali ke Daftar Spot Foto
+    </Link>
+  );
+
+  if (load.status === 'failed') {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold text-gray-800 mb-4">Spot foto belum dapat dimuat</h2>
+          <p className="text-gray-600 mb-6">
+            Terjadi gangguan saat memuat spot foto. Periksa koneksi Anda, lalu coba lagi.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setReloadKey((key) => key + 1)}
+              className="inline-flex items-center border border-primary text-primary hover:bg-primary hover:text-white font-medium px-6 py-3 rounded-md transition-colors duration-300"
+            >
+              <RotateCcw className="mr-2 h-5 w-5" />
+              Coba Lagi
+            </button>
+            {backToListLink}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!photoSpot) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <h2 className="text-2xl font-bold text-gray-800 mb-4">Spot foto tidak ditemukan</h2>
           <p className="text-gray-600 mb-6">Maaf, spot foto yang Anda cari tidak ditemukan.</p>
-          <Link
-            to="/foto"
-            className="inline-flex items-center bg-primary hover:bg-primary-dark text-white font-medium px-6 py-3 rounded-md shadow transition-colors duration-300"
-          >
-            <ArrowLeft className="mr-2 h-5 w-5" />
-            Kembali ke Daftar Spot Foto
-          </Link>
+          {backToListLink}
         </div>
       </div>
     );
