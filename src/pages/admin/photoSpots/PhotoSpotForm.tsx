@@ -15,6 +15,7 @@ import type { PhotoSpotGallery } from '../../../types/photoSpot';
 import { PuffLoader } from 'react-spinners';
 import toast from 'react-hot-toast';
 import { storageUrl } from '../../../utils/storageUrl';
+import { appendArrayField, editableListRows } from '../../../utils/formListFields';
 
 const PhotoSpotForm: React.FC = () => {
   const { id } = useParams();
@@ -36,6 +37,7 @@ const PhotoSpotForm: React.FC = () => {
   const [location, setLocation] = useState<string>('');
   const [locationMap, setLocationMap] = useState<string>('');
   const [nearestAttraction, setNearestAttraction] = useState<string[]>(['']);
+  const [tips, setTips] = useState<string[]>(['']);
   const [galleries, setGalleries] = useState<File[]>([]);
   const [galleriesUpdate, setGalleriesUpdate] = useState<PhotoSpotGallery[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -55,6 +57,7 @@ const PhotoSpotForm: React.FC = () => {
         setLocation(res.location);
         setLocationMap(res.location_map ?? '');
         setNearestAttraction(res.nearestAttraction.length > 0 ? res.nearestAttraction : ['']);
+        setTips(editableListRows(res.tips));
         setGalleriesUpdate(res.photo_spot_galleries ?? []);
         setIsLoading(false);
       })
@@ -78,12 +81,6 @@ const PhotoSpotForm: React.FC = () => {
     };
   }, [preview]);
 
-  const appendArrayField = (formBody: FormData, name: string, values: string[]) => {
-    values.forEach((value, index) => {
-      formBody.append(`${name}[${index}]`, value);
-    });
-  };
-
   const buildFormBody = (): FormData => {
     const formBody = new FormData();
     formBody.append('title', title.trim());
@@ -96,11 +93,9 @@ const PhotoSpotForm: React.FC = () => {
     formBody.append('bestHour', bestHour.trim());
     formBody.append('location', location.trim());
     formBody.append('location_map', locationMap.trim());
-    appendArrayField(
-      formBody,
-      'nearestAttraction',
-      nearestAttraction.map((value) => value.trim()).filter(Boolean)
-    );
+    appendArrayField(formBody, 'nearestAttraction', nearestAttraction);
+    // Always send the full list: a missing `tips` key clears every saved tip.
+    appendArrayField(formBody, 'tips', tips);
 
     return formBody;
   };
@@ -178,9 +173,11 @@ const PhotoSpotForm: React.FC = () => {
   };
 
   const addArrayItemNearestAttraction = () => setNearestAttraction((prev) => [...prev, '']);
+  const addArrayItemTips = () => setTips((prev) => [...prev, '']);
   const addArrayItemGalleries = () => setGalleries((prev) => [...prev, {} as File]);
   const removeArrayItemNearestAttraction = (index: number) =>
     setNearestAttraction(nearestAttraction.filter((_, i) => i !== index));
+  const removeArrayItemTips = (index: number) => setTips(tips.filter((_, i) => i !== index));
   const removeArrayItemGalleries = (index: number) =>
     setGalleries(galleries.filter((_, i) => i !== index));
 
@@ -351,6 +348,43 @@ const PhotoSpotForm: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => removeArrayItemNearestAttraction(index)}
+                      className="p-2 text-red-600 hover:text-red-800"
+                      title="Hapus"
+                    >
+                      <Trash2 className="h-5 w-5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-lg shadow-sm p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-semibold text-gray-800">Tips Fotografi</h2>
+                <button
+                  type="button"
+                  onClick={addArrayItemTips}
+                  className="text-primary hover:text-primary-dark text-sm font-medium flex items-center gap-2"
+                >
+                  <Plus className="h-4 w-4" /> Tambah Tips
+                </button>
+              </div>
+              <div className="space-y-4">
+                {tips.map((tip, index) => (
+                  <div key={`tip-${index}`} className="flex gap-3 items-start">
+                    <input
+                      type="text"
+                      value={tip}
+                      onChange={(e) =>
+                        setTips(tips.map((item, i) => (i === index ? e.target.value : item)))
+                      }
+                      className="flex-1 px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+                      placeholder="cth: Datang 30 menit sebelum matahari terbenam"
+                      aria-label={`Tips ${index + 1}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeArrayItemTips(index)}
                       className="p-2 text-red-600 hover:text-red-800"
                       title="Hapus"
                     >

@@ -119,15 +119,19 @@ const PhotoSpotDetail: React.FC = () => {
                 </div>
               </div>
 
-              <h3 className="text-xl font-semibold text-gray-800 mb-3">Tips Fotografi</h3>
-              <ul className="list-none mb-6">
-                {photoSpot.tips.map((tip, index) => (
-                  <li key={index} className="flex mb-2">
-                    <CornerDownRight className="h-5 w-5 text-primary mr-2 flex-shrink-0 mt-1" />
-                    <span className="text-gray-600">{tip}</span>
-                  </li>
-                ))}
-              </ul>
+              {photoSpot.tips.length > 0 && (
+                <>
+                  <h3 className="text-xl font-semibold text-gray-800 mb-3">Tips Fotografi</h3>
+                  <ul className="list-none mb-6">
+                    {photoSpot.tips.map((tip, index) => (
+                      <li key={index} className="flex mb-2">
+                        <CornerDownRight className="h-5 w-5 text-primary mr-2 flex-shrink-0 mt-1" />
+                        <span className="text-gray-600">{tip}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
 
             {/* Gallery */}
