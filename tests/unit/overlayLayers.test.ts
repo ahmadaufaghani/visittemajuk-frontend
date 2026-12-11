@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { sidebarLayerClass } from '../../src/utils/overlayLayers.ts';
+import { sidebarDrawerClass, sidebarLayerClass } from '../../src/utils/overlayLayers.ts';
 
 describe('sidebarLayerClass', () => {
   it('drops the sidebar below the backdrop while a dialog form is open', () => {
@@ -17,5 +17,23 @@ describe('sidebarLayerClass', () => {
 
   it('ignores a stale dialog flag once the overlay is closed', () => {
     assert.equal(sidebarLayerClass({ status: false, statusDialogForm: true }), 'z-10');
+  });
+});
+
+describe('sidebarDrawerClass', () => {
+  it('slides the drawer into view when the mobile sidebar is open', () => {
+    assert.equal(sidebarDrawerClass({ status: true, statusSideBarMobile: true }), 'translate-x-0');
+  });
+
+  it('keeps the drawer off-screen when no overlay is shown', () => {
+    assert.equal(sidebarDrawerClass({ status: false, statusSideBarMobile: false }), '-translate-x-full');
+  });
+
+  it('keeps the drawer off-screen while the overlay belongs to a dialog form', () => {
+    assert.equal(sidebarDrawerClass({ status: true, statusSideBarMobile: false }), '-translate-x-full');
+  });
+
+  it('ignores a stale sidebar flag once the overlay is closed', () => {
+    assert.equal(sidebarDrawerClass({ status: false, statusSideBarMobile: true }), '-translate-x-full');
   });
 });

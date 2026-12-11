@@ -23,7 +23,7 @@ import {
   Paperclip,
 } from 'lucide-react';
 import { useOverlay } from '../../contexts/OverlayContext';
-import { sidebarLayerClass } from '../../utils/overlayLayers';
+import { sidebarDrawerClass, sidebarLayerClass } from '../../utils/overlayLayers';
 import ChangePasswordModal from './ChangePasswordModal';
 
 const AdminLayout: React.FC = () => {
@@ -33,7 +33,6 @@ const AdminLayout: React.FC = () => {
   const navigate = useNavigate();
   const [idOpenedSubMenu, setIdOpenedSubMenu] = useState<number>(0);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
-  const [isHeightShrinked, setIsHeightShrinked] = useState<boolean>(false);
   const overlay = useOverlay();
   const { changeStatus, changeStatusSideBarMobile, changeStatusDialogForm } = overlay;
 
@@ -151,38 +150,15 @@ const AdminLayout: React.FC = () => {
       overlay.changeStatusDialogForm(false);
       overlay.changeStatus(false);
     }
-    
-    if(window.innerHeight <= 480) {
-      setIsHeightShrinked(true);
-    } else {
-      setIsHeightShrinked(false);
-    }
   });
-
-  window.addEventListener('scroll', () => {
-    if(window.innerHeight <= 120) {
-      return setIsHeightShrinked(true);
-    }
-    
-    if(window.innerHeight <= 480 && window.scrollY >= 101) {
-      setIsHeightShrinked(false);
-    }
-    
-    if (window.innerHeight <= 480 && window.scrollY <= 100) {
-      setIsHeightShrinked(true);
-    }
-  })
 
   useEffect(() => {
     const subMenu = location.pathname.split("/")[3];
     menuItems.map((val, i) => location.pathname.startsWith(val.path) && subMenu && (subMenu !== 'edit' && subMenu !== 'add') && setIdOpenedSubMenu(i));
-    if(window.innerHeight <= 480) {
-      setIsHeightShrinked(true);
-    }
   },[location.pathname, menuItems]);
 
   return (
-    <div className="relative min-h-screen bg-gray-100 lg:flex">
+    <div className="relative min-h-screen bg-gray-100 xl:flex">
       <div
         onClick={() => {
           overlay.changeStatusSideBarMobile(false);
@@ -205,11 +181,11 @@ const AdminLayout: React.FC = () => {
       </button>
 
       <div
-        className={`${
-          overlay.statusSideBarMobile && overlay.status ? 'left-0' : 'left-[-400px]'
-        } ${sidebarLayerClass(overlay)} absolute h-full w-64 bg-white shadow-lg xl:left-0 xl:h-auto xl:relative xl:block transition-all duration-500 ease-in-out`}
+        className={`${sidebarDrawerClass(overlay)} ${sidebarLayerClass(
+          overlay,
+        )} fixed top-0 h-dvh w-64 flex flex-col bg-white shadow-lg xl:sticky xl:top-0 xl:h-screen xl:translate-x-0 transition-all duration-500 ease-in-out`}
       >
-        <div className="p-6 border-b border-gray-200">
+        <div className="shrink-0 p-6 border-b border-gray-200">
           <div className="flex items-center">
             <MapPin className="h-8 w-8 text-primary" />
             <div className="ml-3">
@@ -219,7 +195,7 @@ const AdminLayout: React.FC = () => {
           </div>
         </div>
 
-        <nav className="lg:mt-6">
+        <nav className="flex-1 overflow-y-auto xl:mt-6">
           {menuItems.map((item, index) => (
             <div key={item.title}>
               <div
@@ -273,8 +249,8 @@ const AdminLayout: React.FC = () => {
             </div>
           ))}
         </nav>
-             
-        <div className={`${isHeightShrinked ? "" : "fixed bottom-0"} w-64 p-6 border-t border-gray-200 transition-all -z-10`}>
+
+        <div className="shrink-0 w-64 p-6 border-t border-gray-200 bg-white">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-800">{user?.username}</p>

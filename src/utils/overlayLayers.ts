@@ -14,3 +14,20 @@ interface OverlayFlags {
 export function sidebarLayerClass({ status, statusDialogForm }: OverlayFlags): 'z-0' | 'z-10' {
   return status && statusDialogForm ? 'z-0' : 'z-10';
 }
+
+interface DrawerFlags {
+  status: boolean;
+  statusSideBarMobile: boolean;
+}
+
+/**
+ * Below 1280px the sidebar is an off-canvas drawer. It slides in only while
+ * the overlay is shown for the sidebar itself, not for a dialog form.
+ * Uses transform rather than `left` so the xl sticky position is unaffected.
+ */
+export function sidebarDrawerClass({
+  status,
+  statusSideBarMobile,
+}: DrawerFlags): 'translate-x-0' | '-translate-x-full' {
+  return status && statusSideBarMobile ? 'translate-x-0' : '-translate-x-full';
+}
