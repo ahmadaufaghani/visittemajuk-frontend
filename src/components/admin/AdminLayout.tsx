@@ -203,7 +203,9 @@ const AdminLayout: React.FC = () => {
     }
   }, [isDrawerOpen]);
 
-  const handleDrawerKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+  // On the drawer and on its floating close button, which sits outside the
+  // drawer in the DOM but is reachable with Shift+Tab from the first link.
+  const handleDrawerKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     if (
       !shouldCloseDrawerOnKeyDown({
         key: event.key,
@@ -236,6 +238,7 @@ const AdminLayout: React.FC = () => {
       <button
         type="button"
         aria-label="Tutup menu admin"
+        onKeyDown={handleDrawerKeyDown}
         onClick={() => {
           overlay.changeStatusSideBarMobile(false);
           overlay.changeStatus(false);
