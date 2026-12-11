@@ -155,7 +155,7 @@ const AdminLayout: React.FC = () => {
     const desktopQuery = window.matchMedia(`(min-width: ${DESKTOP_MIN_WIDTH_PX}px)`);
     const handleBreakpointChange = (event: MediaQueryListEvent) => {
       const { closeSideBarMobile, closeBackdrop } = desktopBreakpointCrossing({
-        matches: event.matches,
+        isDesktop: event.matches,
         statusDialogForm,
       });
       if (closeSideBarMobile) changeStatusSideBarMobile(false);

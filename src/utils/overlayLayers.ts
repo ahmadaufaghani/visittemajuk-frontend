@@ -1,4 +1,4 @@
-// DOM-free class decisions for the admin sidebar and overlay layer.
+// DOM-free decisions for the admin sidebar and overlay layer.
 
 interface OverlayFlags {
   status: boolean;
@@ -36,7 +36,7 @@ export function sidebarDrawerClass({
 
 interface BreakpointCrossing {
   /** Whether the viewport is now at or above the desktop (xl) breakpoint. */
-  matches: boolean;
+  isDesktop: boolean;
   statusDialogForm: boolean;
 }
 
@@ -52,10 +52,10 @@ interface BreakpointCrossingActions {
  * cleared only when no dialog form is open. Narrowing below it changes nothing.
  */
 export function desktopBreakpointCrossing({
-  matches,
+  isDesktop,
   statusDialogForm,
 }: BreakpointCrossing): BreakpointCrossingActions {
-  if (!matches) {
+  if (!isDesktop) {
     return { closeSideBarMobile: false, closeBackdrop: false };
   }
   return { closeSideBarMobile: true, closeBackdrop: !statusDialogForm };

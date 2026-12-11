@@ -47,28 +47,28 @@ describe('sidebarDrawerClass', () => {
 
 describe('desktopBreakpointCrossing', () => {
   it('closes the drawer and the backdrop when widening past the breakpoint with no dialog form open', () => {
-    assert.deepEqual(desktopBreakpointCrossing({ matches: true, statusDialogForm: false }), {
+    assert.deepEqual(desktopBreakpointCrossing({ isDesktop: true, statusDialogForm: false }), {
       closeSideBarMobile: true,
       closeBackdrop: true,
     });
   });
 
   it('closes the drawer but keeps the backdrop of an open dialog form when widening past the breakpoint', () => {
-    assert.deepEqual(desktopBreakpointCrossing({ matches: true, statusDialogForm: true }), {
+    assert.deepEqual(desktopBreakpointCrossing({ isDesktop: true, statusDialogForm: true }), {
       closeSideBarMobile: true,
       closeBackdrop: false,
     });
   });
 
   it('changes nothing when narrowing below the breakpoint with no dialog form open', () => {
-    assert.deepEqual(desktopBreakpointCrossing({ matches: false, statusDialogForm: false }), {
+    assert.deepEqual(desktopBreakpointCrossing({ isDesktop: false, statusDialogForm: false }), {
       closeSideBarMobile: false,
       closeBackdrop: false,
     });
   });
 
   it('changes nothing when narrowing below the breakpoint with a dialog form open', () => {
-    assert.deepEqual(desktopBreakpointCrossing({ matches: false, statusDialogForm: true }), {
+    assert.deepEqual(desktopBreakpointCrossing({ isDesktop: false, statusDialogForm: true }), {
       closeSideBarMobile: false,
       closeBackdrop: false,
     });
