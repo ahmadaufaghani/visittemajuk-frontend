@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../../contexts/authContextValue';
 import { useUnsavedChanges } from '../../contexts/unsavedChangesContextValue';
@@ -7,6 +7,12 @@ import {
   isPrimaryNavigationClick,
   shouldInterceptNavigationClick,
 } from '../../utils/unsavedChanges';
+import {
+  adminHeaderTitle,
+  isAdminRouteActive,
+  openedSubMenuAfterNavigation,
+  type AdminRoute,
+} from '../../utils/adminRoutes';
 import {
   MapPin,
   Bed,
@@ -21,6 +27,7 @@ import {
   KeyRound,
   Settings,
   Paperclip,
+  type LucideIcon,
 } from 'lucide-react';
 import { useOverlay } from '../../contexts/OverlayContext';
 import {
@@ -32,6 +39,44 @@ import ChangePasswordModal from './ChangePasswordModal';
 
 // Matches Tailwind's `xl:` breakpoint, where the sidebar stops being a drawer.
 const DESKTOP_MIN_WIDTH_PX = 1280;
+
+// Single source for the sidebar, its active state, and the topbar title.
+// Index 0 has no submenu because `idOpenedSubMenu === 0` means closed.
+const menuItems: ReadonlyArray<AdminRoute & { icon: LucideIcon }> = [
+  { title: 'Beranda & Footer', icon: Settings, path: '/admin/settings' },
+  {
+    title: 'Destinasi',
+    headerTitle: 'Manajemen Destinasi',
+    icon: MapPin,
+    path: '/admin/destinations',
+    isIndex: true,
+  },
+  {
+    title: 'Akomodasi',
+    headerTitle: 'Manajemen Akomodasi',
+    icon: Bed,
+    path: '/admin/accommodations',
+  },
+  {
+    title: 'Transportasi',
+    icon: Bus,
+    path: '/admin/transportations',
+    subMenu: [{ title: 'Informasi Tambahan', path: '/admin/transportations/information' }],
+  },
+  {
+    title: 'Kuliner',
+    icon: Utensils,
+    path: '/admin/culinary',
+    subMenu: [{ title: 'Kuliner Khas', path: '/admin/culinary/additional' }],
+  },
+  {
+    title: 'Spot Foto',
+    icon: Camera,
+    path: '/admin/photo-spots',
+    subMenu: [{ title: 'Tips Fotografi', path: '/admin/photo-spots/photography-tips' }],
+  },
+  { title: 'Artikel', icon: Paperclip, path: '/admin/articles' },
+];
 
 const AdminLayout: React.FC = () => {
   const { user, logout } = useAuth();
@@ -51,12 +96,7 @@ const AdminLayout: React.FC = () => {
     changeStatus(false);
   }, [location.pathname, changeStatus, changeStatusSideBarMobile, changeStatusDialogForm]);
 
-  const isActive = (path: string) => {
-    if (path === '/admin') {
-      return location.pathname === path;
-    }
-    return location.pathname === path || location.pathname.startsWith(`${path}/`);
-  };
+  const isActive = (route: AdminRoute) => isAdminRouteActive(menuItems, route, location.pathname);
 
   const handleNavigationClick = (
     event: React.MouseEvent<HTMLAnchorElement>,
@@ -122,35 +162,6 @@ const AdminLayout: React.FC = () => {
     });
   };
 
-  const menuItems = useMemo(() => [
-    { title: 'Beranda & Footer', icon: Settings, path: '/admin/settings' },
-    { title: 'Destinasi', icon: MapPin, path: '/admin/destinations' },
-    { title: 'Akomodasi', icon: Bed, path: '/admin/accommodations' },
-    {
-      title: 'Transportasi',
-      icon: Bus,
-      path: '/admin/transportations',
-      subMenu: [{ title: 'Informasi Tambahan', path: '/information' }],
-    },
-    {
-      title: 'Kuliner',
-      icon: Utensils,
-      path: '/admin/culinary',
-      subMenu: [{ title: 'Kuliner Khas', path: '/additional' }],
-    },
-    {
-      title: 'Spot Foto',
-      icon: Camera,
-      path: '/admin/photo-spots',
-      subMenu: [{ title: 'Tips Fotografi', path: '/photography-tips' }],
-    },
-    {
-      title: 'Artikel',
-      icon: Paperclip,
-      path: '/admin/articles'
-    },
-  ], []);
-
   useEffect(() => {
     const desktopQuery = window.matchMedia(`(min-width: ${DESKTOP_MIN_WIDTH_PX}px)`);
     const handleBreakpointChange = (event: MediaQueryListEvent) => {
@@ -167,9 +178,8 @@ const AdminLayout: React.FC = () => {
   }, [statusDialogForm, changeStatus, changeStatusSideBarMobile]);
 
   useEffect(() => {
-    const subMenu = location.pathname.split("/")[3];
-    menuItems.map((val, i) => location.pathname.startsWith(val.path) && subMenu && (subMenu !== 'edit' && subMenu !== 'add') && setIdOpenedSubMenu(i));
-  },[location.pathname, menuItems]);
+    setIdOpenedSubMenu((opened) => openedSubMenuAfterNavigation(menuItems, location.pathname, opened));
+  }, [location.pathname]);
 
   return (
     <div className="relative min-h-screen bg-gray-100 xl:flex">
@@ -214,7 +224,7 @@ const AdminLayout: React.FC = () => {
             <div key={item.title}>
               <div
                 className={`px-6 py-3 flex items-center justify-between ${
-                  isActive(item.path) ? 'bg-primary text-white' : 'bg-white text-gray-700'
+                  isActive(item) ? 'bg-primary text-white' : 'bg-white text-gray-700'
                 }`}
               >
                 <Link
@@ -229,6 +239,9 @@ const AdminLayout: React.FC = () => {
                 </Link>
                 {item.subMenu && item.subMenu.length > 0 ? (
                   <button
+                    type="button"
+                    aria-expanded={idOpenedSubMenu === index}
+                    aria-label={`Buka submenu ${item.title}`}
                     onClick={() => setIdOpenedSubMenu((prev) => (prev === index ? 0 : index))}
                   >
                     {idOpenedSubMenu === index ? (
@@ -244,14 +257,14 @@ const AdminLayout: React.FC = () => {
                     <div
                       key={`${item.title}-submenu-${childItem.title}`}
                       className={`pl-12 py-3 ${
-                        isActive(item.path + childItem.path) ? 'bg-gray-200 text-gray-700' : 'bg-white text-gray-700'
+                        isActive(childItem) ? 'bg-gray-200 text-gray-700' : 'bg-white text-gray-700'
                       }`}
                     >
                       <Link
                         onClick={(event) => {
-                          handleNavigationClick(event, item.path + childItem.path);
+                          handleNavigationClick(event, childItem.path);
                         }}
-                        to={item.path + childItem.path}
+                        to={childItem.path}
                         className="flex items-center gap-4 font-medium text-sm mb-2"
                       >
                         <span>{'\u2022'}</span>
@@ -293,7 +306,7 @@ const AdminLayout: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col">
+      <div className="flex-1 flex flex-col min-w-0">
         <header className="bg-white shadow-sm border-b border-gray-200">
           <div className="flex items-center gap-4 px-6 py-4">
             <Menu
@@ -304,16 +317,7 @@ const AdminLayout: React.FC = () => {
               }}
             />
             <h2 className="text-2xl font-semibold text-gray-800">
-              {location.pathname.includes('/destinations') && 'Manajemen Destinasi'}
-              {location.pathname.includes('/accommodations') && 'Manajemen Akomodasi'}
-              {location.pathname.includes('/transportations/information') && 'Informasi Tambahan'}
-              {location.pathname.includes('/transportations') && !location.pathname.includes('/information') &&'Transportasi'}
-              {location.pathname.includes('/culinary/additional') && 'Kuliner Khas'}
-              {location.pathname.includes('/culinary') && !location.pathname.includes('/additional') && 'Kuliner'}
-              {location.pathname.includes('/photo-spots/photography-tips') && 'Tips Fotografi'}
-              {location.pathname.includes('/photo-spots') && !location.pathname.includes('/photography-tips') && 'Spot Foto'}
-              {location.pathname === '/admin/settings' && 'Beranda & Footer'}
-              {location.pathname.includes('/admin/articles') && 'Artikel'}
+              {adminHeaderTitle(menuItems, location.pathname)}
             </h2>
           </div>
         </header>
