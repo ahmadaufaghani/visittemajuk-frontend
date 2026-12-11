@@ -21,8 +21,11 @@ describe('sidebarLayerClass', () => {
 });
 
 describe('sidebarDrawerClass', () => {
-  it('slides the drawer into view when the mobile sidebar is open', () => {
-    assert.equal(sidebarDrawerClass({ status: true, statusSideBarMobile: true }), 'translate-x-0');
+  it('slides the drawer into view with its shadow when the mobile sidebar is open', () => {
+    assert.equal(
+      sidebarDrawerClass({ status: true, statusSideBarMobile: true }),
+      'translate-x-0 shadow-lg',
+    );
   });
 
   it('keeps the drawer off-screen when no overlay is shown', () => {

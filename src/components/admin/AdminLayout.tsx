@@ -183,7 +183,7 @@ const AdminLayout: React.FC = () => {
       <div
         className={`${sidebarDrawerClass(overlay)} ${sidebarLayerClass(
           overlay,
-        )} fixed top-0 h-dvh w-64 flex flex-col bg-white shadow-lg xl:sticky xl:top-0 xl:h-screen xl:translate-x-0 transition-all duration-500 ease-in-out`}
+        )} fixed top-0 h-dvh w-64 flex flex-col bg-white xl:sticky xl:top-0 xl:h-screen xl:translate-x-0 xl:shadow-lg transition-all duration-500 ease-in-out`}
       >
         <div className="shrink-0 p-6 border-b border-gray-200">
           <div className="flex items-center">

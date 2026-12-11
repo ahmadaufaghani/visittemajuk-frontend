@@ -1,4 +1,4 @@
-// DOM-free stacking decisions for the admin overlay layer.
+// DOM-free class decisions for the admin sidebar and overlay layer.
 
 interface OverlayFlags {
   status: boolean;
@@ -21,13 +21,15 @@ interface DrawerFlags {
 }
 
 /**
- * Below 1280px the sidebar is an off-canvas drawer. It slides in only while
- * the overlay is shown for the sidebar itself, not for a dialog form.
- * Uses transform rather than `left` so the xl sticky position is unaffected.
+ * Below the xl breakpoint the sidebar is an off-canvas drawer. It slides in
+ * only while the overlay is shown for the sidebar itself, not for a dialog
+ * form. Uses transform rather than `left` so the xl sticky position is
+ * unaffected. The shadow comes only with the open position: a closed drawer
+ * ends exactly at the viewport's left edge, so its shadow would show there.
  */
 export function sidebarDrawerClass({
   status,
   statusSideBarMobile,
-}: DrawerFlags): 'translate-x-0' | '-translate-x-full' {
-  return status && statusSideBarMobile ? 'translate-x-0' : '-translate-x-full';
+}: DrawerFlags): 'translate-x-0 shadow-lg' | '-translate-x-full' {
+  return status && statusSideBarMobile ? 'translate-x-0 shadow-lg' : '-translate-x-full';
 }
