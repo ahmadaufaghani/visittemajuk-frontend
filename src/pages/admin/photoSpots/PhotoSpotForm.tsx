@@ -8,6 +8,7 @@ import {
   createPhotoSpotGallery,
   deletePhotoSpotGallery,
   getPhotoSpot,
+  getPhotoSpots,
   updatePhotoSpot,
 } from '../../../services/photoSpotsApi';
 import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
@@ -20,6 +21,10 @@ import { appendArrayField, editableListRows } from '../../../utils/formListField
 import { galleryUploadErrorMessage, uploadGallerySlots } from '../../../utils/gallerySlots';
 import { useGallerySlots } from '../../../hooks/useGallerySlots';
 import { photoSpotLoadFromData, photoSpotLoadFromError } from '../../../utils/photoSpotLoad';
+import {
+  photoSpotCategoryOptions,
+  photoSpotListCategories,
+} from '../../../utils/photoSpotCategoryOptions';
 import { showConfirm } from '../../../utils/confirm';
 
 const LIST_PATH = '/admin/photo-spots';
@@ -39,8 +44,6 @@ const PhotoSpotForm: React.FC = () => {
     handleApiErrorRef.current = handleApiError;
   }, [handleApiError]);
 
-  const categoryOptions = ['Pantai', 'Alam', 'Pegunungan', 'Landmark', 'Teluk'];
-
   const [photoSpotId, setPhotoSpotId] = useState<number>(0);
   const [title, setTitle] = useState<string>('');
   const [description, setDescription] = useState<string>('');
@@ -48,6 +51,9 @@ const PhotoSpotForm: React.FC = () => {
   const [image, setImage] = useState<File | string | null>(null);
   const [preview, setPreview] = useState<string | undefined>(undefined);
   const [category, setCategory] = useState<string>('');
+  // The loaded record's category, kept as an option even after the admin picks another one.
+  const [recordCategory, setRecordCategory] = useState<string>('');
+  const [listCategories, setListCategories] = useState<string[]>([]);
   const [bestHour, setBestHour] = useState<string>('');
   const [location, setLocation] = useState<string>('');
   const [locationMap, setLocationMap] = useState<string>('');
@@ -63,9 +69,32 @@ const PhotoSpotForm: React.FC = () => {
   // Mirrors deletingGalleryIds synchronously, so a second click before the re-render is ignored.
   const deletingGalleryIdsRef = useRef<Set<number>>(new Set());
 
+  // Only fills the category options: it never touches the selected category, and a failed
+  // request leaves the fallbacks without affecting the detail load status.
+  useEffect(() => {
+    let isActive = true;
+
+    getPhotoSpots({ perPage: 1 })
+      .then((result) => {
+        if (isActive) setListCategories(photoSpotListCategories(result));
+      })
+      .catch(() => {
+        if (isActive) setListCategories([]);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
   // Gallery slots live in useGallerySlots and are not touched here, so loading or reloading
   // a record keeps the files the admin has picked but not uploaded yet.
   useEffect(() => {
+    // The same component serves add and edit, so a category from a previous record must not
+    // carry over into the next form.
+    setCategory('');
+    setRecordCategory('');
+
     if (!isEdit || !id) {
       setLoadStatus('loaded');
       return undefined;
@@ -91,6 +120,7 @@ const PhotoSpotForm: React.FC = () => {
         setFullDescription(photoSpot.full_description);
         setImage(photoSpot.image);
         setCategory(photoSpot.category);
+        setRecordCategory(photoSpot.category);
         setBestHour(photoSpot.bestHour);
         setLocation(photoSpot.location);
         setLocationMap(photoSpot.location_map ?? '');
@@ -270,6 +300,8 @@ const PhotoSpotForm: React.FC = () => {
       setIsSaving(false);
     }
   };
+
+  const categoryOptions = photoSpotCategoryOptions(listCategories, recordCategory, category);
 
   const addArrayItemNearestAttraction = () => setNearestAttraction((prev) => [...prev, '']);
   const addArrayItemTips = () => setTips((prev) => [...prev, '']);
