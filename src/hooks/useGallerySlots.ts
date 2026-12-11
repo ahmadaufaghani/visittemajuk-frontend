@@ -15,10 +15,15 @@ const withoutSlotError = (errors: Record<number, string>, slotId: number) => {
  * changes, so they never follow the admin to another record or to the add form. The one
  * exception is `keepSlotsFor`: the form calls it right before it moves itself from the add
  * route to the edit route of the record it just created, so the failed slots stay visible.
+ *
+ * `trackSave` guards a save that outlives the record: its check turns false once the form
+ * shows another record, moves to another mode, or unmounts, so a late upload result is not
+ * applied to the wrong record and does not navigate the admin away.
  */
 export function useGallerySlots(recordKey: string | undefined) {
   const nextSlotIdRef = useRef(1);
   const keepForRecordRef = useRef<string | null>(null);
+  const recordGenerationRef = useRef(0);
   const [slots, setSlots] = useState<GallerySlot[]>([]);
   const [slotErrors, setSlotErrors] = useState<Record<number, string>>({});
 
@@ -28,9 +33,17 @@ export function useGallerySlots(recordKey: string | undefined) {
     if (keep) {
       return;
     }
+    recordGenerationRef.current++;
     setSlots([]);
     setSlotErrors({});
   }, [recordKey]);
+
+  useEffect(() => {
+    const generation = recordGenerationRef;
+    return () => {
+      generation.current++;
+    };
+  }, []);
 
   const addSlot = useCallback(() => {
     const id = nextSlotIdRef.current++;
@@ -64,6 +77,12 @@ export function useGallerySlots(recordKey: string | undefined) {
     setSlotErrors(Object.fromEntries(result.failed.map(({ id, message }) => [id, message])));
   }, []);
 
+  /** Returns a check that stays true while the form still shows the record being saved. */
+  const trackSave = useCallback(() => {
+    const generation = recordGenerationRef.current;
+    return () => recordGenerationRef.current === generation;
+  }, []);
+
   const keepSlotsFor = useCallback((nextRecordKey: string) => {
     keepForRecordRef.current = nextRecordKey;
   }, []);
@@ -76,6 +95,7 @@ export function useGallerySlots(recordKey: string | undefined) {
     pickFile,
     clearSlotErrors,
     applyUploadResult,
+    trackSave,
     keepSlotsFor,
   };
 }

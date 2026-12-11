@@ -144,7 +144,7 @@ const PhotoSpotForm: React.FC = () => {
     }
 
     setIsSaving(true);
-    gallerySlots.clearSlotErrors();
+    const isSameRecord = gallerySlots.trackSave();
     const formBody = buildFormBody();
 
     try {
@@ -160,7 +160,11 @@ const PhotoSpotForm: React.FC = () => {
         setPhotoSpotId(res.id);
       }
 
+      gallerySlots.clearSlotErrors();
       const result = await uploadGalleries(spotId, token);
+      if (!isSameRecord()) {
+        return;
+      }
 
       if (result.failed.length === 0) {
         toast.success(isEdit ? 'Spot foto berhasil diperbarui.' : 'Spot foto berhasil ditambahkan.');
@@ -412,6 +416,7 @@ const PhotoSpotForm: React.FC = () => {
                 <button
                   type="button"
                   onClick={gallerySlots.addSlot}
+                  disabled={isSaving}
                   className="text-primary hover:text-primary-dark text-sm font-medium flex items-center gap-2"
                 >
                   <Plus className="h-4 w-4" /> Tambah Gambar
@@ -448,6 +453,7 @@ const PhotoSpotForm: React.FC = () => {
                         type="file"
                         accept="image/jpeg,image/webp"
                         onChange={(e) => gallerySlots.pickFile(slot.id, e)}
+                        disabled={isSaving}
                         className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
                         aria-label={`Gambar galeri ${index + 1}`}
                       />
@@ -463,6 +469,7 @@ const PhotoSpotForm: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => gallerySlots.removeSlot(slot.id)}
+                      disabled={isSaving}
                       className="p-2 text-red-600 hover:text-red-800"
                       title="Hapus"
                     >

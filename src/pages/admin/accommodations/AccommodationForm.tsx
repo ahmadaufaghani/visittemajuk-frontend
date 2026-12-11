@@ -168,7 +168,7 @@ const AccommodationForm: React.FC = () => {
     }
 
     setIsSaving(true);
-    gallerySlots.clearSlotErrors();
+    const isSameRecord = gallerySlots.trackSave();
     const formBody = buildFormData();
 
     try {
@@ -185,7 +185,11 @@ const AccommodationForm: React.FC = () => {
         createdId = res.id;
       }
 
+      gallerySlots.clearSlotErrors();
       const result = await uploadGalleries(accommodationId, token);
+      if (!isSameRecord()) {
+        return;
+      }
 
       if (result.failed.length === 0) {
         toast.success(isEdit ? 'Akomodasi berhasil diperbarui.' : 'Akomodasi berhasil ditambahkan.');
@@ -590,6 +594,7 @@ const AccommodationForm: React.FC = () => {
                 <button
                   type="button"
                   onClick={gallerySlots.addSlot}
+                  disabled={isSaving}
                   className="text-primary hover:text-primary-dark flex items-center"
                 >
                   <Plus className="h-4 w-4 mr-1" />
@@ -647,6 +652,7 @@ const AccommodationForm: React.FC = () => {
                         type="file"
                         accept="image/jpeg,image/webp"
                         onChange={(e) => gallerySlots.pickFile(slot.id, e)}
+                        disabled={isSaving}
                         className="px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent w-full"
                         aria-label={`Gambar galeri baru ${index + 1}`}
                       />
@@ -662,6 +668,7 @@ const AccommodationForm: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => gallerySlots.removeSlot(slot.id)}
+                      disabled={isSaving}
                       className="mt-2 text-red-600 hover:text-red-800"
                       title="Hapus"
                     >
