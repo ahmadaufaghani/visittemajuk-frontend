@@ -143,7 +143,7 @@ const DestinationList: React.FC = () => {
   const handleDelete = async (id: string) => {
     showConfirm({
       title: 'Hapus Destinasi',
-      message: 'Apakah Anda yakin ingin menghapus destinasi ini?',
+      message: 'Destinasi beserta galeri dan seluruh ulasannya akan dihapus permanen. Lanjutkan?',
       onConfirm: async () => {
         if (!token) {
           setActionError('Sesi admin tidak valid.');
