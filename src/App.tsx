@@ -43,7 +43,6 @@ import ArticleDetail from './pages/ArticleDetail';
 function App() {
   return (
     <AuthProvider>
-      <OverlayProvider>
       <Router>
         <Routes>
           {/* Public Routes with Navbar and Footer */}
@@ -76,7 +75,9 @@ function App() {
           <Route path="/admin/*" element={
             <ProtectedRoute>
               <UnsavedChangesProvider>
-                <AdminLayout />
+                <OverlayProvider>
+                  <AdminLayout />
+                </OverlayProvider>
               </UnsavedChangesProvider>
             </ProtectedRoute>
           }>
@@ -134,7 +135,6 @@ function App() {
           },
         }}
       />
-    </OverlayProvider>
     </AuthProvider>
   );
 }

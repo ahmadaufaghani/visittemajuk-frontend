@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../../contexts/authContextValue';
 import { useUnsavedChanges } from '../../contexts/unsavedChangesContextValue';
@@ -23,6 +23,7 @@ import {
   Paperclip,
 } from 'lucide-react';
 import { useOverlay } from '../../contexts/OverlayContext';
+import { sidebarLayerClass } from '../../utils/overlayLayers';
 import ChangePasswordModal from './ChangePasswordModal';
 
 const AdminLayout: React.FC = () => {
@@ -34,6 +35,15 @@ const AdminLayout: React.FC = () => {
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isHeightShrinked, setIsHeightShrinked] = useState<boolean>(false);
   const overlay = useOverlay();
+  const { changeStatus, changeStatusSideBarMobile, changeStatusDialogForm } = overlay;
+
+  // Runs before paint so a dialog or backdrop left open on the previous route
+  // (for example after the browser Back button) never shows for a frame.
+  useLayoutEffect(() => {
+    changeStatusSideBarMobile(false);
+    changeStatusDialogForm(false);
+    changeStatus(false);
+  }, [location.pathname, changeStatus, changeStatusSideBarMobile, changeStatusDialogForm]);
 
   const isActive = (path: string) => {
     if (path === '/admin') {
@@ -49,6 +59,7 @@ const AdminLayout: React.FC = () => {
   ) => {
     const closeSidebar = () => {
       overlay.changeStatusSideBarMobile(false);
+      overlay.changeStatusDialogForm(false);
       overlay.changeStatus(false);
       afterNavigate?.();
     };
@@ -196,7 +207,7 @@ const AdminLayout: React.FC = () => {
       <div
         className={`${
           overlay.statusSideBarMobile && overlay.status ? 'left-0' : 'left-[-400px]'
-        } absolute h-full w-64 z-10 bg-white shadow-lg xl:left-0 xl:h-auto xl:relative xl:block transition-all duration-500 ease-in-out`}
+        } ${sidebarLayerClass(overlay)} absolute h-full w-64 bg-white shadow-lg xl:left-0 xl:h-auto xl:relative xl:block transition-all duration-500 ease-in-out`}
       >
         <div className="p-6 border-b border-gray-200">
           <div className="flex items-center">
