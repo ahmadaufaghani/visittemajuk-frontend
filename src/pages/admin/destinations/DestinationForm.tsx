@@ -435,13 +435,13 @@ const DestinationForm: React.FC = () => {
                 onChange={handleInputChange}
                 placeholder="https://maps.app.goo.gl/..."
                 aria-invalid={locationMapError ? true : undefined}
-                aria-describedby={locationMapError ? 'locationMap-error' : undefined}
+                aria-describedby={locationMapError ? 'locationMap-error locationMap-help' : 'locationMap-help'}
                 className={`w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-primary focus:border-transparent ${locationMapError ? 'border-red-600' : 'border-gray-300'}`}
               />
               {locationMapError && (
                 <p id="locationMap-error" className="text-sm text-red-600 mt-1">{locationMapError}</p>
               )}
-              <p className="text-xs text-gray-500 mt-1">Opsional. Link Google Maps yang diawali http:// atau https://, dibuka di tab baru dari halaman destinasi.</p>
+              <p id="locationMap-help" className="text-xs text-gray-500 mt-1">Opsional. Link Google Maps yang diawali http:// atau https://, dibuka di tab baru dari halaman destinasi.</p>
             </div>
 
             <div className="mt-6">

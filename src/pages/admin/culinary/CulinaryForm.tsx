@@ -584,11 +584,11 @@ const CulinaryForm: React.FC = () => {
                 }}
                 rows={2}
                 aria-invalid={errorCulinary && errorCulinary["location_map"] ? true : undefined}
-                aria-describedby="location_map-help"
+                aria-describedby={errorCulinary && errorCulinary["location_map"] ? "location_map-error location_map-help" : "location_map-help"}
                 className={`w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent ${isLoadingForm ? "cursor-not-allowed" : ""} ${errorCulinary && errorCulinary["location_map"] ? "border-red-600" : ""}`}
                 placeholder={`cth: ${GOOGLE_MAPS_EMBED_EXAMPLE}`}
               />
-              <span className="text-red-600 text-sm">{errorCulinary && errorCulinary["location_map"] && `*${errorCulinary["location_map"].toString()}`}</span>
+              <span id="location_map-error" className="text-red-600 text-sm">{errorCulinary && errorCulinary["location_map"] && `*${errorCulinary["location_map"].toString()}`}</span>
               <p id="location_map-help" className="text-xs text-gray-500 mt-1">
                 Opsional. Di Google Maps buka Bagikan, pilih Sematkan peta, lalu salin nilai <code>src</code> saja dari kode iframe. Contoh: <span className="break-all">{GOOGLE_MAPS_EMBED_EXAMPLE}</span>
               </p>
