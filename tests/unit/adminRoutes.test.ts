@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { AdminRoute } from '../../src/utils/adminRoutes.ts';
-import { adminHeaderTitle, isAdminRouteActive, openedSubMenuAfterNavigation } from '../../src/utils/adminRoutes.ts';
+import {
+  adminHeaderTitle,
+  isAdminRouteActive,
+  openedSubMenuAfterNavigation,
+  type AdminRoute,
+} from '../../src/utils/adminRoutes.ts';
 
 const routes: AdminRoute[] = [
   { title: 'Beranda & Footer', path: '/admin/settings' },

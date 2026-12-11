@@ -1,8 +1,8 @@
 // DOM-free route matching for the admin layout's sidebar and topbar title.
 import { normalizePathname } from './unsavedChanges.ts';
 
-export const ADMIN_INDEX_PATH = '/admin';
-export const ADMIN_FALLBACK_TITLE = 'Admin Panel';
+const ADMIN_INDEX_PATH = '/admin';
+const ADMIN_FALLBACK_TITLE = 'Admin Panel';
 
 export interface AdminRoute {
   /** Absolute path, e.g. `/admin/culinary/additional`. */
@@ -25,7 +25,7 @@ function matchesPath(pathname: string, path: string): boolean {
  * under, matched per path segment so a slug such as `culinary` under
  * `/admin/destinations/edit/` never matches the culinary module.
  */
-export function findAdminRoute(
+function findAdminRoute(
   routes: readonly AdminRoute[],
   pathname: string,
 ): AdminRoute | undefined {
