@@ -12,6 +12,7 @@ import { TipTap } from './TipTap';
 import { useAuth } from '../../../contexts/authContextValue';
 import { getArticle, createArticle, updateArticle } from '../../../services/articlesApi';
 import { emptyDescriptionChecking } from '../../../utils/emptyDescriptionChecking';
+import { appendImageFile } from '../../../utils/imageFormField';
 
 const ArticleForm: React.FC = () => {
 
@@ -79,7 +80,7 @@ const ArticleForm: React.FC = () => {
       const formBody = new FormData();
       formBody.append("title",title.trim());
       formBody.append("content", isEmpty ? "" : content.trim());
-      formBody.append("image",image!);
+      appendImageFile(formBody, image);
       formBody.append("user_id", String(user.user?.id));
   
       await updateArticle(id, formBody, user.token as string);

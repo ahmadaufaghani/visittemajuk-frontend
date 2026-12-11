@@ -11,6 +11,7 @@ import { storageUrl } from '../../../utils/storageUrl';
 import { createCulinaryBanner, deleteCulinary, getCulinaryBanner, updateCulinaryBanner } from '../../../services/culinariesApi';
 import { useOverlay } from '../../../contexts/OverlayContext';
 import { ApiError } from '../../../lib/api';
+import { appendImageFile } from '../../../utils/imageFormField';
 
 const CulinaryList: React.FC = () => {
   const [selectedRow, setSelectedRow] = useState<number>(0);
@@ -103,7 +104,7 @@ const CulinaryList: React.FC = () => {
       formBody.append("title", title);
       formBody.append("description", description);
       formBody.append("menu",menu);
-      formBody.append("image", image);
+      appendImageFile(formBody, image);
       await updateCulinaryBanner(id, formBody, user.token as string);
       handleReset();
       setIsLoadingForm(false);

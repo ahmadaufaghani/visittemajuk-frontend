@@ -13,6 +13,7 @@ import { ClipLoader, PuffLoader } from 'react-spinners';
 import toast from 'react-hot-toast';
 import { storageUrl } from '../../../utils/storageUrl';
 import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
+import { appendImageFile } from '../../../utils/imageFormField';
 
 const TransportationForm: React.FC = () => {
 
@@ -185,7 +186,7 @@ const TransportationForm: React.FC = () => {
       const formBody = new FormData();
       formBody.append("title",title.trim());
       formBody.append("description",description.trim());
-      formBody.append("image",image!);
+      appendImageFile(formBody, image);
       formBody.append("difficulty", difficulty.trim());
       formBody.append("estimated_cost", estimatedCost.trim());
       formBody.append("estimated_time", estimatedTime.trim());

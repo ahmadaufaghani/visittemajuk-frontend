@@ -12,6 +12,7 @@ import { ClipLoader, PuffLoader } from 'react-spinners';
 import toast from 'react-hot-toast';
 import { storageUrl } from '../../../utils/storageUrl';
 import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
+import { appendImageFile } from '../../../utils/imageFormField';
 
 const CulinaryForm: React.FC = () => {
 
@@ -195,7 +196,7 @@ const CulinaryForm: React.FC = () => {
       formBody.append("title",title.trim());
       formBody.append("description",description.trim());
       formBody.append("full_description",fullDescription.trim());
-      formBody.append("image",image!);
+      appendImageFile(formBody, image);
       formBody.append("category",category.trim());
       formBody.append("price",price.trim());
       formBody.append("location",location.trim());

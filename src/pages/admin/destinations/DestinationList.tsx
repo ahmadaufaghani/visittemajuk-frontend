@@ -11,6 +11,7 @@ import toast from 'react-hot-toast';
 import { useOverlay } from '../../../contexts/OverlayContext';
 import { ClipLoader } from 'react-spinners';
 import { ApiError } from '../../../lib/api';
+import { appendImageFile } from '../../../utils/imageFormField';
 
 const DestinationList: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -126,7 +127,7 @@ const DestinationList: React.FC = () => {
         formBody.append("title", title);
         formBody.append("description", description);
         formBody.append("menu",menu);
-        formBody.append("image", image);
+        appendImageFile(formBody, image);
         await updateDestinationBanner(id, formBody, token as string);
         handleReset();
         setIsLoadingForm(false);

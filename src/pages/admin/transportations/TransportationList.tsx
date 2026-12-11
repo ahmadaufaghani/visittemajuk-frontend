@@ -11,6 +11,7 @@ import { createTransportationBanner, deleteTransportation, getTransportationBann
 import toast from 'react-hot-toast';
 import { useOverlay } from '../../../contexts/OverlayContext';
 import { ApiError } from '../../../lib/api';
+import { appendImageFile } from '../../../utils/imageFormField';
 
 const TransportationList: React.FC = () => {
   const [selectedRow, setSelectedRow] = useState<number>(0);
@@ -101,7 +102,7 @@ const TransportationList: React.FC = () => {
       formBody.append("title", title);
       formBody.append("description", description);
       formBody.append("menu", menu);
-      formBody.append("image", image);
+      appendImageFile(formBody, image);
       await updateTransportationBanner(id, formBody, user.token as string)
       handleReset();
       setIsLoadingForm(false);

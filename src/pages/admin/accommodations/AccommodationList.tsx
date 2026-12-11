@@ -11,6 +11,7 @@ import { storageUrl } from '../../../utils/storageUrl';
 import { useOverlay } from '../../../contexts/OverlayContext';
 import { ClipLoader } from 'react-spinners';
 import { ApiError } from '../../../lib/api';
+import { appendImageFile } from '../../../utils/imageFormField';
 
 const AccommodationList: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -127,7 +128,7 @@ const AccommodationList: React.FC = () => {
       formBody.append("title", title);
       formBody.append("description", description);
       formBody.append("menu",menu);
-      formBody.append("image", image);
+      appendImageFile(formBody, image);
       await updateAccomodationBanner(id, formBody, token as string);
       handleReset();
       setIsLoadingForm(false);

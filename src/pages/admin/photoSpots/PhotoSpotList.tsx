@@ -11,6 +11,7 @@ import { createPhotoSpotsBanner, deletePhotoSpot, getPhotoSpotsBanner, updatePho
 import { storageUrl } from '../../../utils/storageUrl';
 import { useOverlay } from '../../../contexts/OverlayContext';
 import { ApiError } from '../../../lib/api';
+import { appendImageFile } from '../../../utils/imageFormField';
 
 const PhotoSpotList: React.FC = () => {
   const [selectedRow, setSelectedRow] = useState<number>(0);
@@ -107,7 +108,7 @@ const PhotoSpotList: React.FC = () => {
       formBody.append("title", title);
       formBody.append("description", description);
       formBody.append("menu",menu);
-      formBody.append("image", image);
+      appendImageFile(formBody, image);
       await updatePhotoSpotsBanner(id, formBody, token as string);
       handleReset();
       setIsLoadingForm(false);
