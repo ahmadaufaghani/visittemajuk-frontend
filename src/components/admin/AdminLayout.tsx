@@ -203,6 +203,11 @@ const AdminLayout: React.FC = () => {
     }
   }, [isDrawerOpen]);
 
+  const closeDrawer = () => {
+    changeStatusSideBarMobile(false);
+    changeStatus(false);
+  };
+
   // On the drawer and on its floating close button, which sits outside the
   // drawer in the DOM but is reachable with Shift+Tab from the first link.
   const handleDrawerKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
@@ -216,8 +221,7 @@ const AdminLayout: React.FC = () => {
       return;
     }
     event.preventDefault();
-    changeStatusSideBarMobile(false);
-    changeStatus(false);
+    closeDrawer();
   };
 
   useEffect(() => {
@@ -239,15 +243,12 @@ const AdminLayout: React.FC = () => {
         type="button"
         aria-label="Tutup menu admin"
         onKeyDown={handleDrawerKeyDown}
-        onClick={() => {
-          overlay.changeStatusSideBarMobile(false);
-          overlay.changeStatus(false);
-        }}
+        onClick={closeDrawer}
         className={`rounded-full h-12 w-12 bg-gray-400/50 flex justify-center items-center z-20 bottom-10 right-10 ${
-          overlay.statusSideBarMobile && overlay.status ? 'fixed' : 'hidden'
+          isDrawerOpen ? 'fixed' : 'hidden'
         } xl:hidden`}
       >
-        <X className="h-4 w-4" />
+        <X className="h-4 w-4" aria-hidden="true" />
       </button>
 
       <div
