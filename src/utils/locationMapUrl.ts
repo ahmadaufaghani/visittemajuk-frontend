@@ -90,13 +90,36 @@ export const toGoogleMapsEmbedUrl = (value: string | null | undefined): string |
   return hasSinglePbParameter(query) ? parsed.href : null;
 };
 
+// Port of Laravel's Str::isUrl() with the http and https protocols, the check behind
+// the backend's `url:http,https` rule on `locationMap`. The browser's URL parser
+// silently encodes characters such as spaces, `|` or `{` that this pattern rejects,
+// so a Destinasi link must pass both checks. PCRE possessive quantifiers became
+// plain ones; they cannot change the result here because the next token never
+// matches a character the quantified class accepts.
+const IPV6 = '(?:(?:(?:(?:(?:(?:(?:[0-9a-f]{1,4})):){6})(?:(?:(?:(?:(?:[0-9a-f]{1,4})):(?:(?:[0-9a-f]{1,4})))|(?:(?:(?:(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9]))\\.){3}(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9])))))))|(?:(?:::(?:(?:(?:[0-9a-f]{1,4})):){5})(?:(?:(?:(?:(?:[0-9a-f]{1,4})):(?:(?:[0-9a-f]{1,4})))|(?:(?:(?:(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9]))\\.){3}(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9])))))))|(?:(?:(?:(?:(?:[0-9a-f]{1,4})))?::(?:(?:(?:[0-9a-f]{1,4})):){4})(?:(?:(?:(?:(?:[0-9a-f]{1,4})):(?:(?:[0-9a-f]{1,4})))|(?:(?:(?:(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9]))\\.){3}(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9])))))))|(?:(?:(?:(?:(?:(?:[0-9a-f]{1,4})):){0,1}(?:(?:[0-9a-f]{1,4})))?::(?:(?:(?:[0-9a-f]{1,4})):){3})(?:(?:(?:(?:(?:[0-9a-f]{1,4})):(?:(?:[0-9a-f]{1,4})))|(?:(?:(?:(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9]))\\.){3}(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9])))))))|(?:(?:(?:(?:(?:(?:[0-9a-f]{1,4})):){0,2}(?:(?:[0-9a-f]{1,4})))?::(?:(?:(?:[0-9a-f]{1,4})):){2})(?:(?:(?:(?:(?:[0-9a-f]{1,4})):(?:(?:[0-9a-f]{1,4})))|(?:(?:(?:(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9]))\\.){3}(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9])))))))|(?:(?:(?:(?:(?:(?:[0-9a-f]{1,4})):){0,3}(?:(?:[0-9a-f]{1,4})))?::(?:(?:[0-9a-f]{1,4})):)(?:(?:(?:(?:(?:[0-9a-f]{1,4})):(?:(?:[0-9a-f]{1,4})))|(?:(?:(?:(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9]))\\.){3}(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9])))))))|(?:(?:(?:(?:(?:(?:[0-9a-f]{1,4})):){0,4}(?:(?:[0-9a-f]{1,4})))?::)(?:(?:(?:(?:(?:[0-9a-f]{1,4})):(?:(?:[0-9a-f]{1,4})))|(?:(?:(?:(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9]))\\.){3}(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9])))))))|(?:(?:(?:(?:(?:(?:[0-9a-f]{1,4})):){0,5}(?:(?:[0-9a-f]{1,4})))?::)(?:(?:[0-9a-f]{1,4})))|(?:(?:(?:(?:(?:(?:[0-9a-f]{1,4})):){0,6}(?:(?:[0-9a-f]{1,4})))?::))))';
+const URL_CHAR = "[\\p{L}\\p{N}\\-._~!$&'()*+,;=:@]|%[0-9A-Fa-f]{2}";
+const LARAVEL_HTTP_URL = new RegExp(
+  '^(?:https?)://' +
+    "(?:(?:(?:[_.\\p{L}\\p{N}-]|%[0-9A-Fa-f]{2})+:)?(?:(?:[_.\\p{L}\\p{N}-]|%[0-9A-Fa-f]{2})+)@)?" +
+    '(?:' +
+    '(?:(?:(?:[\\p{L}\\p{N}\\p{S}\\p{M}\\-_]+\\.)+(?:(?:xn--[a-z0-9-]+)|(?:[\\p{L}\\p{N}\\p{M}]+)))|[a-z0-9\\-_]+)\\.?' +
+    '|\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}' +
+    `|\\[${IPV6}\\]` +
+    ')' +
+    '(?::[0-9]+)?' +
+    `(?:/(?:${URL_CHAR})*)*` +
+    `(?:\\?(?:${URL_CHAR}|[\\[\\]/?])*)?` +
+    `(?:#(?:${URL_CHAR}|[/?])*)?$`,
+  'iu',
+);
+
 /**
  * Returns the normalized link when `value` is an absolute http(s) URL within the
  * length limit, or `null` otherwise. Use it before putting a stored map in `href`.
  */
 export const toLocationMapLink = (value: string | null | undefined): string | null => {
   const trimmed = (value ?? '').trim();
-  if (trimmed === '' || exceedsMaxLength(trimmed)) {
+  if (trimmed === '' || exceedsMaxLength(trimmed) || !LARAVEL_HTTP_URL.test(trimmed)) {
     return null;
   }
 
@@ -108,7 +131,7 @@ export const locationMapLinkError = (value: string): string | null => {
   const trimmed = value.trim();
   if (trimmed === '') return null;
   if (exceedsMaxLength(trimmed)) return LENGTH_ERROR;
-  return toSafeHttpUrl(trimmed) ? null : LINK_ERROR;
+  return toLocationMapLink(trimmed) ? null : LINK_ERROR;
 };
 
 /** Form error for a Google Maps embed `src`, or `null` when the value may be saved. */
@@ -117,4 +140,24 @@ export const locationMapEmbedError = (value: string): string | null => {
   if (trimmed === '') return null;
   if (exceedsMaxLength(trimmed)) return LENGTH_ERROR;
   return toGoogleMapsEmbedUrl(trimmed) ? null : EMBED_ERROR;
+};
+
+/**
+ * Field message for the map from a 422 body's `errors`, read from the request's own
+ * key (`locationMap` for Destinasi, `location_map` elsewhere), or `null` when the
+ * API reported nothing usable on that key.
+ */
+export const locationMapApiError = (
+  errors: Record<string, string[]> | undefined,
+  key: 'locationMap' | 'location_map',
+): string | null => {
+  const messages = errors?.[key];
+  if (!Array.isArray(messages)) return null;
+
+  const text = messages
+    .filter((message): message is string => typeof message === 'string')
+    .map((message) => message.trim())
+    .filter((message) => message !== '')
+    .join(' ');
+  return text === '' ? null : text;
 };

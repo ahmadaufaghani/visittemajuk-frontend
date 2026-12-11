@@ -11,7 +11,8 @@ import type { DestinationPayload, DestinationGalleryImage } from '../../../types
 import { storageUrl } from '../../../utils/storageUrl';
 import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
 import { useObjectUrl } from '../../../hooks/useObjectUrl';
-import { locationMapLinkError } from '../../../utils/locationMapUrl';
+import { ApiError } from '../../../lib/api';
+import { locationMapApiError, locationMapLinkError } from '../../../utils/locationMapUrl';
 import { Save, ArrowLeft, Plus, X, Upload, ImagePlus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -291,6 +292,14 @@ const DestinationForm: React.FC = () => {
     } catch (saveError) {
       handleApiError(saveError);
       setError('Gagal menyimpan destinasi.');
+      const apiMapError =
+        saveError instanceof ApiError && saveError.status === 422
+          ? locationMapApiError(saveError.errors, 'locationMap')
+          : null;
+      if (apiMapError) {
+        setLocationMapError(apiMapError);
+        document.getElementById('locationMap')?.focus();
+      }
     } finally {
       setIsSaving(false);
     }

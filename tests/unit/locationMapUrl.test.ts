@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   LOCATION_MAP_MAX_LENGTH,
+  locationMapApiError,
   locationMapEmbedError,
   locationMapLinkError,
   toGoogleMapsEmbedUrl,
@@ -101,6 +102,20 @@ describe('toGoogleMapsEmbedUrl', () => {
   });
 });
 
+// Mirrors locationMapDestinationRejected() in the backend's LocationMapValidationTest.php.
+const DESTINATION_URL_RULE_REJECTED = [
+  'https://example.com/a b',
+  'https://example.com/a|b',
+  'https://example.com/%zz',
+  'https://example.com/{x}',
+  'http://example.com\\a',
+  'https://example.com/a"b',
+  'https://example.com/a<b',
+  'https://example.com/a^b',
+  'https://example.com/a`b',
+  'https://exa mple.com/peta',
+];
+
 describe('toLocationMapLink', () => {
   const accepted = [
     'https://maps.app.goo.gl/AbCdEf123',
@@ -109,6 +124,10 @@ describe('toLocationMapLink', () => {
     'HTTPS://example.com/peta',
     EMBED,
     padded('https://example.com/', LOCATION_MAP_MAX_LENGTH),
+    'http://localhost:8000/peta',
+    'https://example.com/peta?titik[]=1',
+    'https://bücher.example/peta',
+    'http://[2001:db8::1]:8080/peta',
   ];
   const rejected = [
     'javascript:alert(1)',
@@ -122,6 +141,8 @@ describe('toLocationMapLink', () => {
     'https:/example.com',
     'https:///example.com',
     padded('https://example.com/', LOCATION_MAP_MAX_LENGTH + 1),
+    // Rejected by the backend's `url` rule although the URL parser would encode them.
+    ...DESTINATION_URL_RULE_REJECTED,
   ];
 
   for (const url of accepted) {
@@ -173,6 +194,15 @@ describe('locationMapEmbedError', () => {
 });
 
 describe('locationMapLinkError', () => {
+  for (const url of DESTINATION_URL_RULE_REJECTED) {
+    it(`blocks ${url} before the API rejects it`, () => {
+      assert.equal(
+        locationMapLinkError(url),
+        'Tautan peta harus berupa URL lengkap yang diawali http:// atau https://.',
+      );
+    });
+  }
+
   it('allows an empty value', () => {
     assert.equal(locationMapLinkError(''), null);
     assert.equal(locationMapLinkError('   '), null);
@@ -194,5 +224,23 @@ describe('locationMapLinkError', () => {
       locationMapLinkError('javascript:alert(1)'),
       'Tautan peta harus berupa URL lengkap yang diawali http:// atau https://.',
     );
+  });
+});
+
+describe('locationMapApiError', () => {
+  it('returns the messages on the given key of a 422 body', () => {
+    assert.equal(
+      locationMapApiError({ locationMap: ['Tautan peta harus berupa URL lengkap.'], title: ['Wajib.'] }, 'locationMap'),
+      'Tautan peta harus berupa URL lengkap.',
+    );
+    assert.equal(locationMapApiError({ location_map: [' Satu. ', '', 'Dua.'] }, 'location_map'), 'Satu. Dua.');
+  });
+
+  it('returns null when the key has no usable message', () => {
+    assert.equal(locationMapApiError(undefined, 'locationMap'), null);
+    assert.equal(locationMapApiError({}, 'locationMap'), null);
+    assert.equal(locationMapApiError({ location_map: ['Salah.'] }, 'locationMap'), null);
+    assert.equal(locationMapApiError({ locationMap: ['  '] }, 'locationMap'), null);
+    assert.equal(locationMapApiError({ locationMap: 'bukan array' as unknown as string[] }, 'locationMap'), null);
   });
 });
