@@ -16,6 +16,8 @@ import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
 import { PuffLoader } from 'react-spinners';
 import toast from 'react-hot-toast';
 import { storageUrl } from '../../../utils/storageUrl';
+import { galleryUploadErrorMessage, uploadGallerySlots } from '../../../utils/gallerySlots';
+import { useGallerySlots } from '../../../hooks/useGallerySlots';
 
 const CATEGORY_OPTIONS = ['resort', 'wisma', 'bungalow', 'homestay', 'villa'];
 
@@ -51,7 +53,7 @@ const AccommodationForm: React.FC = () => {
   const [roomTypes, setRoomTypes] = useState<RoomTypePayload[]>([{ ...emptyRoomType }]);
 
   // Gallery
-  const [galleries, setGalleries] = useState<File[]>([]);
+  const gallerySlots = useGallerySlots(id);
   const [galleriesUpdate, setGalleriesUpdate] = useState<AccommodationGallery[]>([]);
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -145,22 +147,17 @@ const AccommodationForm: React.FC = () => {
     return formBody;
   };
 
-  const addGalleriesData = (accommodationId: string) => {
-    galleries.forEach(async (file) => {
-      const formGallery = new FormData();
-      formGallery.append('image', file);
-      formGallery.append('accomodation_id', accommodationId);
-      createAccommodationGallery(formGallery, token as string)
-        .then(() => {
-          toast.success('Galeri berhasil ditambahkan.');
-        })
-        .catch((err) => {
-          if (err instanceof ApiError) {
-            toast.error(`Galeri gagal ditambahkan. Error: ${err.message}`);
-          }
-        });
-    });
-  };
+  const uploadGalleries = (accommodationId: string, sessionToken: string) =>
+    uploadGallerySlots(
+      gallerySlots.slots,
+      (file) => {
+        const formGallery = new FormData();
+        formGallery.append('image', file);
+        formGallery.append('accomodation_id', accommodationId);
+        return createAccommodationGallery(formGallery, sessionToken);
+      },
+      (err) => galleryUploadErrorMessage(err instanceof ApiError ? err : null)
+    );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -171,19 +168,42 @@ const AccommodationForm: React.FC = () => {
     }
 
     setIsSaving(true);
+    gallerySlots.clearSlotErrors();
     const formBody = buildFormData();
 
     try {
+      // Gallery uploads need the saved record, so they start only after the main data is stored.
+      // The accommodation resource uses its slug as `id`.
+      let accommodationId: string;
+      let createdId: string | null = null;
       if (isEdit && id) {
         await updateAccommodation(id, formBody, token);
-        toast.success('Akomodasi berhasil diperbarui.');
-        addGalleriesData(id);
+        accommodationId = id;
       } else {
         const res = await createAccommodation(formBody, token);
-        toast.success('Akomodasi berhasil ditambahkan.');
-        addGalleriesData(res.id);
+        accommodationId = res.id;
+        createdId = res.id;
       }
-      navigate('/admin/accommodations', { replace: true });
+
+      const result = await uploadGalleries(accommodationId, token);
+
+      if (result.failed.length === 0) {
+        toast.success(isEdit ? 'Akomodasi berhasil diperbarui.' : 'Akomodasi berhasil ditambahkan.');
+        navigate('/admin/accommodations', { replace: true });
+        return;
+      }
+
+      // Keep the admin on the form with the failed slots. A new accommodation moves to its
+      // edit route, so the next save updates it instead of creating another one.
+      gallerySlots.applyUploadResult(result);
+      setGalleriesUpdate((prev) => [...prev, ...result.uploaded.map(({ gallery }) => gallery)]);
+      toast.error(
+        `Akomodasi tersimpan, tetapi ${result.failed.length} gambar galeri gagal diunggah.`
+      );
+      if (createdId !== null) {
+        gallerySlots.keepSlotsFor(createdId);
+        navigate(`/admin/accommodations/edit/${createdId}`, { replace: true });
+      }
     } catch (err) {
       handleApiError(err);
     } finally {
@@ -208,13 +228,6 @@ const AccommodationForm: React.FC = () => {
     value: string | number
   ) =>
     setRoomTypes(roomTypes.map((room, i) => (i === index ? { ...room, [field]: value } : room)));
-
-  // Gallery helpers (new uploads)
-  const addGallerySlot = () => setGalleries((prev) => [...prev, {} as File]);
-  const removeGallerySlot = (index: number) =>
-    setGalleries(galleries.filter((_, i) => i !== index));
-  const handleGalleryChange = (index: number, value: File) =>
-    setGalleries(galleries.map((item, i) => (i === index ? value : item)));
 
   const categoryOptions = [...new Set([...CATEGORY_OPTIONS, ...categories])];
   if (category && !categoryOptions.includes(category)) {
@@ -576,7 +589,7 @@ const AccommodationForm: React.FC = () => {
                 <h2 className="text-lg font-semibold text-gray-800">Galeri</h2>
                 <button
                   type="button"
-                  onClick={addGallerySlot}
+                  onClick={gallerySlots.addSlot}
                   className="text-primary hover:text-primary-dark flex items-center"
                 >
                   <Plus className="h-4 w-4 mr-1" />
@@ -621,32 +634,39 @@ const AccommodationForm: React.FC = () => {
                 </div>
               ))}
 
-              {isEdit && galleries.length >= 1 && (
+              {isEdit && gallerySlots.slots.length >= 1 && (
                 <p className="font-semibold text-md pt-2 mb-3">Tambah Galeri Baru</p>
               )}
 
               {/* New gallery file inputs */}
               <div className="space-y-3">
-                {galleries.map((_, index) => (
-                  <div key={index} className="flex items-center space-x-2">
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/webp"
-                      onChange={(e) => {
-                        const target = e.target as HTMLInputElement & { files: FileList };
-                        handleGalleryChange(index, target.files[0]);
-                      }}
-                      className="flex-1 px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent w-full"
-                    />
-                    {galleries.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeGallerySlot(index)}
-                        className="text-red-600 hover:text-red-800"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    )}
+                {gallerySlots.slots.map((slot, index) => (
+                  <div key={slot.id} className="flex items-start space-x-2">
+                    <div className="flex-1">
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/webp"
+                        onChange={(e) => gallerySlots.pickFile(slot.id, e)}
+                        className="px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent w-full"
+                        aria-label={`Gambar galeri baru ${index + 1}`}
+                      />
+                      <p className="text-sm text-gray-600 mt-1">
+                        {slot.file ? `File dipilih: ${slot.file.name}` : 'Belum ada file dipilih.'}
+                      </p>
+                      {gallerySlots.slotErrors[slot.id] && (
+                        <p className="text-sm text-red-600 mt-1" role="alert">
+                          {gallerySlots.slotErrors[slot.id]}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => gallerySlots.removeSlot(slot.id)}
+                      className="mt-2 text-red-600 hover:text-red-800"
+                      title="Hapus"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
                   </div>
                 ))}
               </div>

@@ -1,6 +1,7 @@
 import { apiRequest } from '../lib/api';
 import type {
   Accommodation,
+  AccommodationGallery,
   AccommodationListMeta,
   AccommodationListParams,
   AccommodationListResult,
@@ -118,12 +119,14 @@ export async function deleteAccommodation(id: string, token: string): Promise<vo
 export async function createAccommodationGallery(
   payload: FormData,
   token: string
-): Promise<void> {
-  await apiRequest<unknown>('/admin/accomodationGalleries', {
+): Promise<AccommodationGallery> {
+  const response = await apiRequest<AccommodationGallery>('/admin/accomodationGalleries', {
     method: 'POST',
     token,
     body: payload,
   });
+
+  return response.data;
 }
 
 export async function deleteAccommodationGallery(id: number, token: string): Promise<void> {

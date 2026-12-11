@@ -16,6 +16,8 @@ import { PuffLoader } from 'react-spinners';
 import toast from 'react-hot-toast';
 import { storageUrl } from '../../../utils/storageUrl';
 import { appendArrayField, editableListRows } from '../../../utils/formListFields';
+import { galleryUploadErrorMessage, uploadGallerySlots } from '../../../utils/gallerySlots';
+import { useGallerySlots } from '../../../hooks/useGallerySlots';
 
 const PhotoSpotForm: React.FC = () => {
   const { id } = useParams();
@@ -38,7 +40,7 @@ const PhotoSpotForm: React.FC = () => {
   const [locationMap, setLocationMap] = useState<string>('');
   const [nearestAttraction, setNearestAttraction] = useState<string[]>(['']);
   const [tips, setTips] = useState<string[]>(['']);
-  const [galleries, setGalleries] = useState<File[]>([]);
+  const gallerySlots = useGallerySlots(id);
   const [galleriesUpdate, setGalleriesUpdate] = useState<PhotoSpotGallery[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -100,27 +102,17 @@ const PhotoSpotForm: React.FC = () => {
     return formBody;
   };
 
-  const addGalleriesData = (spotId: number) => {
-    galleries.forEach((file) => {
-      if (!(file instanceof File)) {
-        return;
-      }
-
-      const formGallery = new FormData();
-      formGallery.append('image', file);
-      formGallery.append('photo_spot_id', String(spotId));
-      createPhotoSpotGallery(formGallery, token as string)
-        .then(() => {
-          toast.success('Galeri berhasil ditambahkan.');
-        })
-        .catch((err) => {
-          if (err instanceof ApiError) {
-            toast.error(`Galeri gagal ditambahkan. Error: ${err.message}`);
-            console.error(err.errors);
-          }
-        });
-    });
-  };
+  const uploadGalleries = (spotId: number, sessionToken: string) =>
+    uploadGallerySlots(
+      gallerySlots.slots,
+      (file) => {
+        const formGallery = new FormData();
+        formGallery.append('image', file);
+        formGallery.append('photo_spot_id', String(spotId));
+        return createPhotoSpotGallery(formGallery, sessionToken);
+      },
+      (err) => galleryUploadErrorMessage(err instanceof ApiError ? err : null)
+    );
 
   const handleDeleteGallery = (galleryId: number) => {
     deletePhotoSpotGallery(galleryId, token as string)
@@ -152,19 +144,41 @@ const PhotoSpotForm: React.FC = () => {
     }
 
     setIsSaving(true);
+    gallerySlots.clearSlotErrors();
     const formBody = buildFormBody();
 
     try {
+      // Gallery uploads need the saved record, so they start only after the main data is stored.
+      let spotId = photoSpotId;
+      let createdSlug: string | null = null;
       if (isEdit && id) {
         await updatePhotoSpot(id, formBody, token);
-        toast.success('Spot foto berhasil diperbarui.');
-        addGalleriesData(photoSpotId);
       } else {
         const res = await createPhotoSpot(formBody, token);
-        toast.success('Spot foto berhasil ditambahkan.');
-        addGalleriesData(res.id);
+        spotId = res.id;
+        createdSlug = res.slug;
+        setPhotoSpotId(res.id);
       }
-      navigate('/admin/photo-spots', { replace: true });
+
+      const result = await uploadGalleries(spotId, token);
+
+      if (result.failed.length === 0) {
+        toast.success(isEdit ? 'Spot foto berhasil diperbarui.' : 'Spot foto berhasil ditambahkan.');
+        navigate('/admin/photo-spots', { replace: true });
+        return;
+      }
+
+      // Keep the admin on the form with the failed slots. A new spot moves to its edit
+      // route, so the next save updates it instead of creating another one.
+      gallerySlots.applyUploadResult(result);
+      setGalleriesUpdate((prev) => [...prev, ...result.uploaded.map(({ gallery }) => gallery)]);
+      toast.error(
+        `Spot foto tersimpan, tetapi ${result.failed.length} gambar galeri gagal diunggah.`
+      );
+      if (createdSlug !== null) {
+        gallerySlots.keepSlotsFor(createdSlug);
+        navigate(`/admin/photo-spots/edit/${createdSlug}`, { replace: true });
+      }
     } catch (err) {
       handleApiError(err);
     } finally {
@@ -174,12 +188,9 @@ const PhotoSpotForm: React.FC = () => {
 
   const addArrayItemNearestAttraction = () => setNearestAttraction((prev) => [...prev, '']);
   const addArrayItemTips = () => setTips((prev) => [...prev, '']);
-  const addArrayItemGalleries = () => setGalleries((prev) => [...prev, {} as File]);
   const removeArrayItemNearestAttraction = (index: number) =>
     setNearestAttraction(nearestAttraction.filter((_, i) => i !== index));
   const removeArrayItemTips = (index: number) => setTips(tips.filter((_, i) => i !== index));
-  const removeArrayItemGalleries = (index: number) =>
-    setGalleries(galleries.filter((_, i) => i !== index));
 
   return (
     <div className="space-y-6">
@@ -400,7 +411,7 @@ const PhotoSpotForm: React.FC = () => {
                 <h2 className="text-lg font-semibold text-gray-800">Galeri</h2>
                 <button
                   type="button"
-                  onClick={addArrayItemGalleries}
+                  onClick={gallerySlots.addSlot}
                   className="text-primary hover:text-primary-dark text-sm font-medium flex items-center gap-2"
                 >
                   <Plus className="h-4 w-4" /> Tambah Gambar
@@ -430,21 +441,28 @@ const PhotoSpotForm: React.FC = () => {
               )}
 
               <div className="space-y-4">
-                {galleries.map((_, index) => (
-                  <div key={`gallery-${index}`} className="flex gap-3 items-start">
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/webp"
-                      onChange={(e) => {
-                        const target = e.target as HTMLInputElement & { files: FileList };
-                        const file = target.files[0];
-                        setGalleries(galleries.map((item, i) => (i === index ? file : item)));
-                      }}
-                      className="flex-1 px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
-                    />
+                {gallerySlots.slots.map((slot, index) => (
+                  <div key={slot.id} className="flex gap-3 items-start">
+                    <div className="flex-1">
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/webp"
+                        onChange={(e) => gallerySlots.pickFile(slot.id, e)}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+                        aria-label={`Gambar galeri ${index + 1}`}
+                      />
+                      <p className="text-sm text-gray-600 mt-1">
+                        {slot.file ? `File dipilih: ${slot.file.name}` : 'Belum ada file dipilih.'}
+                      </p>
+                      {gallerySlots.slotErrors[slot.id] && (
+                        <p className="text-sm text-red-600 mt-1" role="alert">
+                          {gallerySlots.slotErrors[slot.id]}
+                        </p>
+                      )}
+                    </div>
                     <button
                       type="button"
-                      onClick={() => removeArrayItemGalleries(index)}
+                      onClick={() => gallerySlots.removeSlot(slot.id)}
                       className="p-2 text-red-600 hover:text-red-800"
                       title="Hapus"
                     >

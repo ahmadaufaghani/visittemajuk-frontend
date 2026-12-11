@@ -1,0 +1,81 @@
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import type { GallerySlot, GalleryUploadResult } from '../utils/gallerySlots';
+
+const withoutSlotError = (errors: Record<number, string>, slotId: number) => {
+  const next = { ...errors };
+  delete next[slotId];
+  return next;
+};
+
+/**
+ * State for the gallery file rows of an admin form whose instance survives route changes
+ * (the add and edit routes render the same component without a key).
+ *
+ * Slots and their error messages are cleared whenever `recordKey` (the route's record id)
+ * changes, so they never follow the admin to another record or to the add form. The one
+ * exception is `keepSlotsFor`: the form calls it right before it moves itself from the add
+ * route to the edit route of the record it just created, so the failed slots stay visible.
+ */
+export function useGallerySlots(recordKey: string | undefined) {
+  const nextSlotIdRef = useRef(1);
+  const keepForRecordRef = useRef<string | null>(null);
+  const [slots, setSlots] = useState<GallerySlot[]>([]);
+  const [slotErrors, setSlotErrors] = useState<Record<number, string>>({});
+
+  useEffect(() => {
+    const keep = keepForRecordRef.current !== null && keepForRecordRef.current === recordKey;
+    keepForRecordRef.current = null;
+    if (keep) {
+      return;
+    }
+    setSlots([]);
+    setSlotErrors({});
+  }, [recordKey]);
+
+  const addSlot = useCallback(() => {
+    const id = nextSlotIdRef.current++;
+    setSlots((prev) => [...prev, { id, file: null }]);
+  }, []);
+
+  const removeSlot = useCallback((slotId: number) => {
+    setSlots((prev) => prev.filter((slot) => slot.id !== slotId));
+    setSlotErrors((prev) => withoutSlotError(prev, slotId));
+  }, []);
+
+  const pickFile = useCallback((slotId: number, event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    // Clear the input so picking the same file again still fires onChange; the row shows
+    // the file name from state instead.
+    event.target.value = '';
+    // A cancelled dialog leaves an empty list: keep the slot as it was.
+    if (!file) {
+      return;
+    }
+    setSlots((prev) => prev.map((slot) => (slot.id === slotId ? { ...slot, file } : slot)));
+    setSlotErrors((prev) => withoutSlotError(prev, slotId));
+  }, []);
+
+  const clearSlotErrors = useCallback(() => setSlotErrors({}), []);
+
+  /** Drops the slots that uploaded and shows a message next to each slot that failed. */
+  const applyUploadResult = useCallback(<G>(result: GalleryUploadResult<G>) => {
+    const uploadedIds = new Set(result.uploaded.map(({ id }) => id));
+    setSlots((prev) => prev.filter((slot) => !uploadedIds.has(slot.id)));
+    setSlotErrors(Object.fromEntries(result.failed.map(({ id, message }) => [id, message])));
+  }, []);
+
+  const keepSlotsFor = useCallback((nextRecordKey: string) => {
+    keepForRecordRef.current = nextRecordKey;
+  }, []);
+
+  return {
+    slots,
+    slotErrors,
+    addSlot,
+    removeSlot,
+    pickFile,
+    clearSlotErrors,
+    applyUploadResult,
+    keepSlotsFor,
+  };
+}
