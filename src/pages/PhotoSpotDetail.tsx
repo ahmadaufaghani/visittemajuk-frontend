@@ -5,6 +5,7 @@ import Slider from 'react-slick';
 import { useAuth } from '../contexts/authContextValue';
 import { getPhotoSpot } from '../services/photoSpotsApi';
 import { storageUrl } from '../utils/storageUrl';
+import { toGoogleMapsEmbedUrl } from '../utils/locationMapUrl';
 import {
   photoSpotLoadFromData,
   photoSpotLoadFromError,
@@ -51,6 +52,8 @@ const PhotoSpotDetail: React.FC = () => {
   }, [id, reloadKey]);
 
   const photoSpot = load.status === 'loaded' ? load.photoSpot : null;
+  // A stored value outside the embed contract falls back to the location search link.
+  const locationMapSrc = toGoogleMapsEmbedUrl(photoSpot?.location_map);
 
   const sliderSettings = {
     dots: true,
@@ -202,14 +205,15 @@ const PhotoSpotDetail: React.FC = () => {
             <div className="bg-white p-6 rounded-lg shadow-md sticky top-24">
               <h3 className="text-xl font-semibold text-gray-800 mb-4">Lokasi</h3>
               <div className="aspect-video bg-gray-200 rounded-lg mb-6 overflow-hidden">
-                {photoSpot.location_map ? (
+                {locationMapSrc ? (
                   <iframe
-                    src={photoSpot.location_map}
+                    src={locationMapSrc}
                     className="h-full w-full"
                     style={{ border: 0 }}
                     allowFullScreen={true}
                     loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
+                    sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                    referrerPolicy="strict-origin-when-cross-origin"
                     title={`${photoSpot.title} map`}
                   />
                 ) : (

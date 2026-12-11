@@ -6,6 +6,7 @@ import {Culinary} from "../types/culinary";
 import { getCulinary } from '../services/culinariesApi';
 import { useAuth } from '../contexts/authContextValue';
 import { storageUrl } from '../utils/storageUrl';
+import { toGoogleMapsEmbedUrl } from '../utils/locationMapUrl';
 import { useApiErrorHandler } from '../hooks/useApiErrorHandler';
 
 const CulinaryDetail: React.FC = () => {
@@ -32,6 +33,8 @@ const CulinaryDetail: React.FC = () => {
 
   }, [id]);
 
+  // A stored value outside the embed contract is shown as the map placeholder.
+  const locationMapSrc = toGoogleMapsEmbedUrl(detailCulinary?.location_map);
 
   const sliderSettings = {
     dots: true,
@@ -172,15 +175,18 @@ const CulinaryDetail: React.FC = () => {
               <div className="aspect-video bg-gray-200 rounded-lg mb-6 overflow-hidden">
                 {/* Placeholder for map (in a real app, this would be an actual map) */}
                   {
-                    detailCulinary?.location_map 
+                    locationMapSrc
                     ?
                     <div className="google-map-code relative h-0 pb-[56.25%] overflow-hidden">
                       <iframe
-                          src={`${detailCulinary?.location_map}`}
+                          src={locationMapSrc}
                           className="absolute left-0 top-0 h-full w-full"
-                          
                           style={{border:0}}
                           allowFullScreen={true}
+                          loading="lazy"
+                          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                          referrerPolicy="strict-origin-when-cross-origin"
+                          title={`Peta lokasi ${detailCulinary?.title ?? ''}`}
                       />
                     </div>
                     :

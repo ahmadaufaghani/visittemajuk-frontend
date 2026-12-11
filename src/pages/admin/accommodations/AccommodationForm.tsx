@@ -16,6 +16,7 @@ import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
 import { PuffLoader } from 'react-spinners';
 import toast from 'react-hot-toast';
 import { storageUrl } from '../../../utils/storageUrl';
+import { GOOGLE_MAPS_EMBED_EXAMPLE, locationMapEmbedError } from '../../../utils/locationMapUrl';
 import { galleryUploadErrorMessage, uploadGallerySlots } from '../../../utils/gallerySlots';
 import { useGallerySlots } from '../../../hooks/useGallerySlots';
 
@@ -47,6 +48,7 @@ const AccommodationForm: React.FC = () => {
   const [maxPrice, setMaxPrice] = useState<number>(0);
   const [location, setLocation] = useState<string>('');
   const [locationMap, setLocationMap] = useState<string>('');
+  const [locationMapError, setLocationMapError] = useState<string | null>(null);
   const [contacs, setContacs] = useState<string>('');
   const [siteUrl, setSiteUrl] = useState<string>('');
   const [facilities, setFacilities] = useState<string[]>(['']);
@@ -164,6 +166,13 @@ const AccommodationForm: React.FC = () => {
 
     if (!token) {
       toast.error('Sesi admin tidak valid.');
+      return;
+    }
+
+    const mapError = locationMapEmbedError(locationMap);
+    setLocationMapError(mapError);
+    if (mapError) {
+      document.getElementById('location_map')?.focus();
       return;
     }
 
@@ -379,17 +388,29 @@ const AccommodationForm: React.FC = () => {
               </div>
 
               <div className="mt-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="location_map" className="block text-sm font-medium text-gray-700 mb-2">
                   URL Lokasi Map
                 </label>
                 <textarea
+                  id="location_map"
                   name="location_map"
                   value={locationMap}
-                  onChange={(e) => setLocationMap(e.target.value)}
+                  onChange={(e) => {
+                    setLocationMapError(null);
+                    setLocationMap(e.target.value);
+                  }}
                   rows={2}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
-                  placeholder="cth: https://www.google.com/maps/embed?pb=!1m18!1m12!..."
+                  aria-invalid={locationMapError ? true : undefined}
+                  aria-describedby={locationMapError ? 'location_map-error location_map-help' : 'location_map-help'}
+                  className={`w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-primary focus:border-transparent ${locationMapError ? 'border-red-600' : 'border-gray-300'}`}
+                  placeholder={`cth: ${GOOGLE_MAPS_EMBED_EXAMPLE}`}
                 />
+                {locationMapError && (
+                  <p id="location_map-error" className="text-sm text-red-600 mt-1">{locationMapError}</p>
+                )}
+                <p id="location_map-help" className="text-xs text-gray-500 mt-1">
+                  Opsional. Di Google Maps buka Bagikan, pilih Sematkan peta, lalu salin nilai <code>src</code> saja dari kode iframe. Contoh: <span className="break-all">{GOOGLE_MAPS_EMBED_EXAMPLE}</span>
+                </p>
               </div>
 
               <div className="mt-6">

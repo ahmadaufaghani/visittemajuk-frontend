@@ -11,6 +11,7 @@ import type { DestinationPayload, DestinationGalleryImage } from '../../../types
 import { storageUrl } from '../../../utils/storageUrl';
 import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
 import { useObjectUrl } from '../../../hooks/useObjectUrl';
+import { locationMapLinkError } from '../../../utils/locationMapUrl';
 import { Save, ArrowLeft, Plus, X, Upload, ImagePlus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -46,6 +47,7 @@ const DestinationForm: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [locationMapError, setLocationMapError] = useState<string | null>(null);
   const [hasLoadedDestination, setHasLoadedDestination] = useState(!isEdit);
   const [categories, setCategories] = useState<string[]>([]);
   // Image already stored on the server; a newly picked file previews through useObjectUrl instead.
@@ -166,6 +168,9 @@ const DestinationForm: React.FC = () => {
 
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = event.target;
+    if (name === 'locationMap') {
+      setLocationMapError(null);
+    }
     setFormData((prev) => ({
       ...prev,
       [name]: value,
@@ -260,6 +265,13 @@ const DestinationForm: React.FC = () => {
 
     if (isEdit && !hasLoadedDestination) {
       setLoadError('Data awal destinasi belum berhasil dimuat. Update dibatalkan agar data tidak tertimpa.');
+      return;
+    }
+
+    const mapError = locationMapLinkError(formData.locationMap ?? '');
+    setLocationMapError(mapError);
+    if (mapError) {
+      document.getElementById('locationMap')?.focus();
       return;
     }
 
@@ -412,18 +424,24 @@ const DestinationForm: React.FC = () => {
             </div>
 
             <div className="mt-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="locationMap" className="block text-sm font-medium text-gray-700 mb-2">
                 Link Google Maps
               </label>
               <input
                 type="url"
+                id="locationMap"
                 name="locationMap"
                 value={formData.locationMap ?? ''}
                 onChange={handleInputChange}
                 placeholder="https://maps.app.goo.gl/..."
-                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+                aria-invalid={locationMapError ? true : undefined}
+                aria-describedby={locationMapError ? 'locationMap-error' : undefined}
+                className={`w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-primary focus:border-transparent ${locationMapError ? 'border-red-600' : 'border-gray-300'}`}
               />
-              <p className="text-xs text-gray-500 mt-1">Opsional. Link Google Maps untuk menampilkan peta lokasi.</p>
+              {locationMapError && (
+                <p id="locationMap-error" className="text-sm text-red-600 mt-1">{locationMapError}</p>
+              )}
+              <p className="text-xs text-gray-500 mt-1">Opsional. Link Google Maps yang diawali http:// atau https://, dibuka di tab baru dari halaman destinasi.</p>
             </div>
 
             <div className="mt-6">

@@ -7,6 +7,7 @@ import {
   type DestinationLoadState,
 } from '../utils/destinationLoad';
 import { storageUrl } from '../utils/storageUrl';
+import { toLocationMapLink } from '../utils/locationMapUrl';
 import { MapPin, Clock, DollarSign, CornerDownRight, ArrowLeft, RotateCcw } from 'lucide-react';
 import Slider from 'react-slick';
 
@@ -55,6 +56,8 @@ const DestinationDetail: React.FC = () => {
   }, [slug, reloadKey]);
 
   const destination = load.status === 'loaded' ? load.destination : null;
+  // A stored value outside the link contract is shown as a missing map.
+  const locationMapHref = toLocationMapLink(destination?.locationMap);
 
   const sliderSettings = {
     dots: true,
@@ -226,9 +229,9 @@ const DestinationDetail: React.FC = () => {
             <div className="bg-white p-6 rounded-lg shadow-md sticky top-24">
               <h3 className="text-xl font-semibold text-gray-800 mb-4">Lokasi</h3>
               <div className="aspect-video bg-gray-200 rounded-lg mb-6 overflow-hidden">
-                {destination.locationMap ? (
+                {locationMapHref ? (
                   <a
-                    href={destination.locationMap}
+                    href={locationMapHref}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="block w-full h-full"

@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 import { storageUrl } from '../../../utils/storageUrl';
 import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
 import { appendImageFile } from '../../../utils/imageFormField';
+import { GOOGLE_MAPS_EMBED_EXAMPLE, locationMapEmbedError } from '../../../utils/locationMapUrl';
 
 const CulinaryForm: React.FC = () => {
 
@@ -364,6 +365,16 @@ const CulinaryForm: React.FC = () => {
     setErrorSpecialtyCreate([]);
     setErrorSpecialtyUpdate([]);
     setErrorGalleryCreate([]);
+    // The main record is sent on every edit and on a create that has not stored it yet,
+    // so check the map before any request, including the specialty and gallery steps.
+    if (idCulinary || !culinaryState) {
+      const mapError = locationMapEmbedError(locationMap);
+      if (mapError) {
+        setErrorCulinary({ location_map: [mapError] });
+        document.getElementById("location_map")?.focus();
+        return;
+      }
+    }
     if(idCulinary) {
       const culinaryUpdate = await updateCulinaryData(idCulinary);
       const specialty = await addSpecialtiesData(idCulinary);
@@ -559,11 +570,12 @@ const CulinaryForm: React.FC = () => {
             </div>
 
             <div className="mt-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="location_map" className="block text-sm font-medium text-gray-700 mb-2">
                 Url Lokasi Map
               </label>
               <textarea
                 disabled={isLoadingForm}
+                id="location_map"
                 name="location_map"
                 value={locationMap ?? ""}
                 onChange={(e) => {
@@ -571,9 +583,15 @@ const CulinaryForm: React.FC = () => {
                   setLocationMap(e.target.value);
                 }}
                 rows={2}
-                className={`w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent ${isLoadingForm ? "cursor-not-allowed" : ""}`}
-                placeholder="cth: https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d127601.4652245904!2d109.52879789999999!3d1..."
+                aria-invalid={errorCulinary && errorCulinary["location_map"] ? true : undefined}
+                aria-describedby="location_map-help"
+                className={`w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent ${isLoadingForm ? "cursor-not-allowed" : ""} ${errorCulinary && errorCulinary["location_map"] ? "border-red-600" : ""}`}
+                placeholder={`cth: ${GOOGLE_MAPS_EMBED_EXAMPLE}`}
               />
+              <span className="text-red-600 text-sm">{errorCulinary && errorCulinary["location_map"] && `*${errorCulinary["location_map"].toString()}`}</span>
+              <p id="location_map-help" className="text-xs text-gray-500 mt-1">
+                Opsional. Di Google Maps buka Bagikan, pilih Sematkan peta, lalu salin nilai <code>src</code> saja dari kode iframe. Contoh: <span className="break-all">{GOOGLE_MAPS_EMBED_EXAMPLE}</span>
+              </p>
             </div>
 
             <div className="mt-6">
