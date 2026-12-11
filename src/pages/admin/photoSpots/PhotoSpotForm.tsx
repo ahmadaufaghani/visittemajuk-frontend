@@ -18,7 +18,7 @@ import toast from 'react-hot-toast';
 import { storageUrl } from '../../../utils/storageUrl';
 import { GOOGLE_MAPS_EMBED_EXAMPLE, locationMapEmbedError } from '../../../utils/locationMapUrl';
 import { appendArrayField, editableListRows } from '../../../utils/formListFields';
-import { galleryUploadErrorMessage, uploadGallerySlots } from '../../../utils/gallerySlots';
+import { galleryUploadErrorMessage, saveRecordWithGallery } from '../../../utils/gallerySlots';
 import { useGallerySlots } from '../../../hooks/useGallerySlots';
 import { photoSpotLoadFromData, photoSpotLoadFromError } from '../../../utils/photoSpotLoad';
 import {
@@ -61,10 +61,10 @@ const PhotoSpotForm: React.FC = () => {
   const [nearestAttraction, setNearestAttraction] = useState<string[]>(['']);
   const [tips, setTips] = useState<string[]>(['']);
   const gallerySlots = useGallerySlots(id);
+  const { isSaving } = gallerySlots;
   const [galleriesUpdate, setGalleriesUpdate] = useState<PhotoSpotGallery[]>([]);
   const [loadStatus, setLoadStatus] = useState<LoadStatus>(isEdit ? 'loading' : 'loaded');
   const [reloadKey, setReloadKey] = useState(0);
-  const [isSaving, setIsSaving] = useState<boolean>(false);
   const [deletingGalleryIds, setDeletingGalleryIds] = useState<ReadonlySet<number>>(new Set());
   // Mirrors deletingGalleryIds synchronously, so a second click before the re-render is ignored.
   const deletingGalleryIdsRef = useRef<Set<number>>(new Set());
@@ -176,18 +176,6 @@ const PhotoSpotForm: React.FC = () => {
     return formBody;
   };
 
-  const uploadGalleries = (spotId: number, sessionToken: string) =>
-    uploadGallerySlots(
-      gallerySlots.slots,
-      (file) => {
-        const formGallery = new FormData();
-        formGallery.append('image', file);
-        formGallery.append('photo_spot_id', String(spotId));
-        return createPhotoSpotGallery(formGallery, sessionToken);
-      },
-      (err) => galleryUploadErrorMessage(err instanceof ApiError ? err : null)
-    );
-
   const setGalleryDeleting = (galleryId: number, isDeleting: boolean) => {
     const next = new Set(deletingGalleryIdsRef.current);
     if (isDeleting) {
@@ -254,50 +242,65 @@ const PhotoSpotForm: React.FC = () => {
       return;
     }
 
-    setIsSaving(true);
-    const isSameRecord = gallerySlots.trackSave();
+    const save = gallerySlots.trackSave();
     const formBody = buildFormBody();
+    // Everything below belongs to the record and mode at submit: the admin may switch the
+    // form to another record before this save finishes.
+    const editSlug = isEdit ? id : undefined;
+    const editSpotId = photoSpotId;
 
     try {
-      // Gallery uploads need the saved record, so they start only after the main data is stored.
-      let spotId = photoSpotId;
-      let createdSlug: string | null = null;
-      if (isEdit && id) {
-        await updatePhotoSpot(id, formBody, token);
-      } else {
-        const res = await createPhotoSpot(formBody, token);
-        spotId = res.id;
-        createdSlug = res.slug;
-        setPhotoSpotId(res.id);
-      }
+      // Gallery uploads need the saved record, so they start only after the main data is
+      // stored. Uploads use the numeric id; the edit route and the update request use the slug.
+      await saveRecordWithGallery({
+        slots: gallerySlots.slots,
+        moduleLabel: 'Spot foto',
+        title: title.trim(),
+        isCurrent: save.isCurrent,
+        saveRecord: async () => {
+          if (editSlug) {
+            await updatePhotoSpot(editSlug, formBody, token);
+            return { id: editSpotId, createdSlug: null };
+          }
+          const res = await createPhotoSpot(formBody, token);
+          return { id: res.id, createdSlug: res.slug };
+        },
+        uploadFile: (spot, file) => {
+          const formGallery = new FormData();
+          formGallery.append('image', file);
+          formGallery.append('photo_spot_id', String(spot.id));
+          return createPhotoSpotGallery(formGallery, token);
+        },
+        describeError: (err) => galleryUploadErrorMessage(err instanceof ApiError ? err : null),
+        onRecordSaved: (spot) => {
+          setPhotoSpotId(spot.id);
+          gallerySlots.clearSlotErrors();
+        },
+        onUploadsFinished: (spot, result) => {
+          if (result.failed.length === 0) {
+            toast.success(editSlug ? 'Spot foto berhasil diperbarui.' : 'Spot foto berhasil ditambahkan.');
+            navigate(LIST_PATH, { replace: true });
+            return;
+          }
 
-      gallerySlots.clearSlotErrors();
-      const result = await uploadGalleries(spotId, token);
-      if (!isSameRecord()) {
-        return;
-      }
-
-      if (result.failed.length === 0) {
-        toast.success(isEdit ? 'Spot foto berhasil diperbarui.' : 'Spot foto berhasil ditambahkan.');
-        navigate('/admin/photo-spots', { replace: true });
-        return;
-      }
-
-      // Keep the admin on the form with the failed slots. A new spot moves to its edit
-      // route, so the next save updates it instead of creating another one.
-      gallerySlots.applyUploadResult(result);
-      setGalleriesUpdate((prev) => [...prev, ...result.uploaded.map(({ gallery }) => gallery)]);
-      toast.error(
-        `Spot foto tersimpan, tetapi ${result.failed.length} gambar galeri gagal diunggah.`
-      );
-      if (createdSlug !== null) {
-        gallerySlots.keepSlotsFor(createdSlug);
-        navigate(`/admin/photo-spots/edit/${createdSlug}`, { replace: true });
-      }
+          // Keep the admin on the form with the failed slots. A new spot moves to its edit
+          // route, so the next save updates it instead of creating another one.
+          gallerySlots.applyUploadResult(result);
+          setGalleriesUpdate((prev) => [...prev, ...result.uploaded.map(({ gallery }) => gallery)]);
+          toast.error(
+            `Spot foto tersimpan, tetapi ${result.failed.length} gambar galeri gagal diunggah.`
+          );
+          if (spot.createdSlug !== null) {
+            gallerySlots.keepSlotsFor(spot.createdSlug);
+            navigate(`/admin/photo-spots/edit/${spot.createdSlug}`, { replace: true });
+          }
+        },
+        notifyLeftForm: (message) => toast.error(message),
+      });
     } catch (err) {
       handleApiError(err);
     } finally {
-      setIsSaving(false);
+      save.finish();
     }
   };
 

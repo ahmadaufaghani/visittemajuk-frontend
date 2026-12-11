@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import type { GallerySlot, GalleryUploadResult } from '../utils/gallerySlots';
+import { createSaveTracker } from '../utils/saveTracker';
 
 const withoutSlotError = (errors: Record<number, string>, slotId: number) => {
   const next = { ...errors };
@@ -16,16 +17,19 @@ const withoutSlotError = (errors: Record<number, string>, slotId: number) => {
  * exception is `keepSlotsFor`: the form calls it right before it moves itself from the add
  * route to the edit route of the record it just created, so the failed slots stay visible.
  *
- * `trackSave` guards a save that outlives the record: its check turns false once the form
- * shows another record, moves to another mode, or unmounts, so a late upload result is not
- * applied to the wrong record and does not navigate the admin away.
+ * `trackSave` starts a save that can outlive the record: it sets `isSaving`, and its
+ * `isCurrent` check turns false for good once the form shows another record, moves to another
+ * mode, or unmounts (coming back to the same record does not revive it). The switch also
+ * clears `isSaving`, so a form reused for the next record is not locked by the old save, and
+ * the old save's `finish` cannot clear the busy flag of a newer one.
  */
 export function useGallerySlots(recordKey: string | undefined) {
   const nextSlotIdRef = useRef(1);
   const keepForRecordRef = useRef<string | null>(null);
-  const recordGenerationRef = useRef(0);
   const [slots, setSlots] = useState<GallerySlot[]>([]);
   const [slotErrors, setSlotErrors] = useState<Record<number, string>>({});
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveTracker] = useState(() => createSaveTracker(setIsSaving));
 
   useEffect(() => {
     const keep = keepForRecordRef.current !== null && keepForRecordRef.current === recordKey;
@@ -33,17 +37,12 @@ export function useGallerySlots(recordKey: string | undefined) {
     if (keep) {
       return;
     }
-    recordGenerationRef.current++;
+    saveTracker.switchRecord();
     setSlots([]);
     setSlotErrors({});
-  }, [recordKey]);
+  }, [recordKey, saveTracker]);
 
-  useEffect(() => {
-    const generation = recordGenerationRef;
-    return () => {
-      generation.current++;
-    };
-  }, []);
+  useEffect(() => () => saveTracker.switchRecord(), [saveTracker]);
 
   const addSlot = useCallback(() => {
     const id = nextSlotIdRef.current++;
@@ -77,11 +76,8 @@ export function useGallerySlots(recordKey: string | undefined) {
     setSlotErrors(Object.fromEntries(result.failed.map(({ id, message }) => [id, message])));
   }, []);
 
-  /** Returns a check that stays true while the form still shows the record being saved. */
-  const trackSave = useCallback(() => {
-    const generation = recordGenerationRef.current;
-    return () => recordGenerationRef.current === generation;
-  }, []);
+  /** Marks the form busy and returns the save's `isCurrent` check and `finish` release. */
+  const trackSave = useCallback(() => saveTracker.start(), [saveTracker]);
 
   const keepSlotsFor = useCallback((nextRecordKey: string) => {
     keepForRecordRef.current = nextRecordKey;
@@ -90,6 +86,7 @@ export function useGallerySlots(recordKey: string | undefined) {
   return {
     slots,
     slotErrors,
+    isSaving,
     addSlot,
     removeSlot,
     pickFile,

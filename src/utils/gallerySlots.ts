@@ -52,3 +52,72 @@ export function galleryUploadErrorMessage(
 
   return apiError.errors?.image?.[0] ?? apiError.message;
 }
+
+/**
+ * The notice for a save whose form the admin left before the gallery uploads finished, or
+ * null when nothing failed. The total counts filled slots only.
+ */
+export function galleryLeftFormFailureMessage(
+  moduleLabel: string,
+  title: string,
+  result: GalleryUploadResult<unknown>,
+): string | null {
+  const failed = result.failed.length;
+  if (failed === 0) {
+    return null;
+  }
+
+  const total = failed + result.uploaded.length;
+  return (
+    `${moduleLabel} ‘${title}’ tersimpan, tetapi ${failed} dari ${total} gambar galeri ` +
+    'gagal diunggah. Buka kembali form untuk mengunggah ulang.'
+  );
+}
+
+export interface GallerySaveOptions<R, G> {
+  /** The slots as they were at submit; later edits to the form do not change this save. */
+  slots: GallerySlot[];
+  /** Module name and record title at submit, used in the notice after the form is left. */
+  moduleLabel: string;
+  title: string;
+  /** True while the form still shows the record and mode this save started from. */
+  isCurrent: () => boolean;
+  saveRecord: () => Promise<R>;
+  uploadFile: (record: R, file: File) => Promise<G>;
+  describeError: (error: unknown) => string;
+  /** Runs after the main save only while the form is still current. */
+  onRecordSaved: (record: R) => void;
+  /** Runs after the last upload only while the form is still current. */
+  onUploadsFinished: (record: R, result: GalleryUploadResult<G>) => void;
+  /** Runs once after the last upload when the form was left and at least one upload failed. */
+  notifyLeftForm: (message: string) => void;
+}
+
+/**
+ * Saves the main record, then uploads the gallery slots to it. The uploads go to the saved
+ * record even after the admin leaves the form, but then the form's state is left alone and a
+ * failure is reported with one notice instead. A failed main save is rethrown and nothing is
+ * uploaded.
+ */
+export async function saveRecordWithGallery<R, G>(options: GallerySaveOptions<R, G>): Promise<void> {
+  const record = await options.saveRecord();
+  if (options.isCurrent()) {
+    options.onRecordSaved(record);
+  }
+
+  const result = await uploadGallerySlots(
+    options.slots,
+    (file) => options.uploadFile(record, file),
+    options.describeError,
+  );
+
+  if (options.isCurrent()) {
+    options.onUploadsFinished(record, result);
+    return;
+  }
+
+  const notice = galleryLeftFormFailureMessage(options.moduleLabel, options.title, result);
+  if (notice !== null) {
+    options.notifyLeftForm(notice);
+  }
+}

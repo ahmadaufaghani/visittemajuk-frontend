@@ -17,7 +17,7 @@ import { PuffLoader } from 'react-spinners';
 import toast from 'react-hot-toast';
 import { storageUrl } from '../../../utils/storageUrl';
 import { GOOGLE_MAPS_EMBED_EXAMPLE, locationMapEmbedError } from '../../../utils/locationMapUrl';
-import { galleryUploadErrorMessage, uploadGallerySlots } from '../../../utils/gallerySlots';
+import { galleryUploadErrorMessage, saveRecordWithGallery } from '../../../utils/gallerySlots';
 import { useGallerySlots } from '../../../hooks/useGallerySlots';
 
 const CATEGORY_OPTIONS = ['resort', 'wisma', 'bungalow', 'homestay', 'villa'];
@@ -56,10 +56,10 @@ const AccommodationForm: React.FC = () => {
 
   // Gallery
   const gallerySlots = useGallerySlots(id);
+  const { isSaving } = gallerySlots;
   const [galleriesUpdate, setGalleriesUpdate] = useState<AccommodationGallery[]>([]);
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [isSaving, setIsSaving] = useState<boolean>(false);
   const [categories, setCategories] = useState<string[]>([]);
 
   // Load categories for select
@@ -149,18 +149,6 @@ const AccommodationForm: React.FC = () => {
     return formBody;
   };
 
-  const uploadGalleries = (accommodationId: string, sessionToken: string) =>
-    uploadGallerySlots(
-      gallerySlots.slots,
-      (file) => {
-        const formGallery = new FormData();
-        formGallery.append('image', file);
-        formGallery.append('accomodation_id', accommodationId);
-        return createAccommodationGallery(formGallery, sessionToken);
-      },
-      (err) => galleryUploadErrorMessage(err instanceof ApiError ? err : null)
-    );
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -176,51 +164,61 @@ const AccommodationForm: React.FC = () => {
       return;
     }
 
-    setIsSaving(true);
-    const isSameRecord = gallerySlots.trackSave();
+    const save = gallerySlots.trackSave();
     const formBody = buildFormData();
+    // The record and mode at submit: the admin may switch the form to another record before
+    // this save finishes.
+    const editId = isEdit ? id : undefined;
 
     try {
       // Gallery uploads need the saved record, so they start only after the main data is stored.
       // The accommodation resource uses its slug as `id`.
-      let accommodationId: string;
-      let createdId: string | null = null;
-      if (isEdit && id) {
-        await updateAccommodation(id, formBody, token);
-        accommodationId = id;
-      } else {
-        const res = await createAccommodation(formBody, token);
-        accommodationId = res.id;
-        createdId = res.id;
-      }
+      await saveRecordWithGallery({
+        slots: gallerySlots.slots,
+        moduleLabel: 'Akomodasi',
+        title: title.trim(),
+        isCurrent: save.isCurrent,
+        saveRecord: async () => {
+          if (editId) {
+            await updateAccommodation(editId, formBody, token);
+            return { id: editId, isCreated: false };
+          }
+          const res = await createAccommodation(formBody, token);
+          return { id: res.id, isCreated: true };
+        },
+        uploadFile: (accommodation, file) => {
+          const formGallery = new FormData();
+          formGallery.append('image', file);
+          formGallery.append('accomodation_id', accommodation.id);
+          return createAccommodationGallery(formGallery, token);
+        },
+        describeError: (err) => galleryUploadErrorMessage(err instanceof ApiError ? err : null),
+        onRecordSaved: () => gallerySlots.clearSlotErrors(),
+        onUploadsFinished: (accommodation, result) => {
+          if (result.failed.length === 0) {
+            toast.success(editId ? 'Akomodasi berhasil diperbarui.' : 'Akomodasi berhasil ditambahkan.');
+            navigate('/admin/accommodations', { replace: true });
+            return;
+          }
 
-      gallerySlots.clearSlotErrors();
-      const result = await uploadGalleries(accommodationId, token);
-      if (!isSameRecord()) {
-        return;
-      }
-
-      if (result.failed.length === 0) {
-        toast.success(isEdit ? 'Akomodasi berhasil diperbarui.' : 'Akomodasi berhasil ditambahkan.');
-        navigate('/admin/accommodations', { replace: true });
-        return;
-      }
-
-      // Keep the admin on the form with the failed slots. A new accommodation moves to its
-      // edit route, so the next save updates it instead of creating another one.
-      gallerySlots.applyUploadResult(result);
-      setGalleriesUpdate((prev) => [...prev, ...result.uploaded.map(({ gallery }) => gallery)]);
-      toast.error(
-        `Akomodasi tersimpan, tetapi ${result.failed.length} gambar galeri gagal diunggah.`
-      );
-      if (createdId !== null) {
-        gallerySlots.keepSlotsFor(createdId);
-        navigate(`/admin/accommodations/edit/${createdId}`, { replace: true });
-      }
+          // Keep the admin on the form with the failed slots. A new accommodation moves to its
+          // edit route, so the next save updates it instead of creating another one.
+          gallerySlots.applyUploadResult(result);
+          setGalleriesUpdate((prev) => [...prev, ...result.uploaded.map(({ gallery }) => gallery)]);
+          toast.error(
+            `Akomodasi tersimpan, tetapi ${result.failed.length} gambar galeri gagal diunggah.`
+          );
+          if (accommodation.isCreated) {
+            gallerySlots.keepSlotsFor(accommodation.id);
+            navigate(`/admin/accommodations/edit/${accommodation.id}`, { replace: true });
+          }
+        },
+        notifyLeftForm: (message) => toast.error(message),
+      });
     } catch (err) {
       handleApiError(err);
     } finally {
-      setIsSaving(false);
+      save.finish();
     }
   };
 
