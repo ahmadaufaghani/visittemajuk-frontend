@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../../contexts/authContextValue';
 import { useUnsavedChanges } from '../../contexts/unsavedChangesContextValue';
@@ -32,6 +32,9 @@ import {
 import { useOverlay } from '../../contexts/OverlayContext';
 import {
   desktopBreakpointCrossing,
+  drawerFocusAction,
+  isSidebarDrawerOpen,
+  shouldCloseDrawerOnKeyDown,
   sidebarDrawerClass,
   sidebarLayerClass,
 } from '../../utils/overlayLayers';
@@ -39,6 +42,9 @@ import ChangePasswordModal from './ChangePasswordModal';
 
 // Matches Tailwind's `xl:` breakpoint, where the sidebar stops being a drawer.
 const DESKTOP_MIN_WIDTH_PX = 1280;
+
+const SIDEBAR_DRAWER_ID = 'admin-sidebar-drawer';
+const DRAWER_FOCUSABLE_SELECTOR = 'a[href], button:not([disabled])';
 
 // Single source for the sidebar, its active state, and the topbar title.
 // Index 0 has no submenu because `idOpenedSubMenu === 0` means closed.
@@ -87,6 +93,10 @@ const AdminLayout: React.FC = () => {
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const overlay = useOverlay();
   const { changeStatus, changeStatusSideBarMobile, changeStatusDialogForm, statusDialogForm } = overlay;
+  const isDrawerOpen = isSidebarDrawerOpen(overlay);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const drawerOpenerRef = useRef<HTMLButtonElement>(null);
+  const wasDrawerOpenRef = useRef(isDrawerOpen);
 
   // Runs before paint so a dialog or backdrop left open on the previous route
   // (for example after the browser Back button) never shows for a frame.
@@ -177,6 +187,37 @@ const AdminLayout: React.FC = () => {
     return () => desktopQuery.removeEventListener('change', handleBreakpointChange);
   }, [statusDialogForm, changeStatus, changeStatusSideBarMobile]);
 
+  // Every way of closing the drawer (Escape, close button, backdrop, a menu
+  // link, a route change) ends here, so focus always returns to the opener.
+  useEffect(() => {
+    const action = drawerFocusAction({ wasOpen: wasDrawerOpenRef.current, isOpen: isDrawerOpen });
+    wasDrawerOpenRef.current = isDrawerOpen;
+
+    if (action === 'focus-first') {
+      drawerRef.current?.querySelector<HTMLElement>(DRAWER_FOCUSABLE_SELECTOR)?.focus();
+    } else if (action === 'restore-opener') {
+      const opener = drawerOpenerRef.current;
+      if (opener?.isConnected) {
+        opener.focus({ preventScroll: true });
+      }
+    }
+  }, [isDrawerOpen]);
+
+  const handleDrawerKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (
+      !shouldCloseDrawerOnKeyDown({
+        key: event.key,
+        isOpen: isDrawerOpen,
+        defaultPrevented: event.defaultPrevented,
+      })
+    ) {
+      return;
+    }
+    event.preventDefault();
+    changeStatusSideBarMobile(false);
+    changeStatus(false);
+  };
+
   useEffect(() => {
     setIdOpenedSubMenu((opened) => openedSubMenuAfterNavigation(menuItems, location.pathname, opened));
   }, [location.pathname]);
@@ -193,6 +234,8 @@ const AdminLayout: React.FC = () => {
       ></div>
 
       <button
+        type="button"
+        aria-label="Tutup menu admin"
         onClick={() => {
           overlay.changeStatusSideBarMobile(false);
           overlay.changeStatus(false);
@@ -205,9 +248,12 @@ const AdminLayout: React.FC = () => {
       </button>
 
       <div
+        id={SIDEBAR_DRAWER_ID}
+        ref={drawerRef}
+        onKeyDown={handleDrawerKeyDown}
         className={`${sidebarDrawerClass(overlay)} ${sidebarLayerClass(
           overlay,
-        )} fixed top-0 h-dvh w-64 flex flex-col bg-white xl:sticky xl:top-0 xl:h-screen xl:translate-x-0 xl:shadow-lg transition-[transform,box-shadow] duration-500 ease-in-out`}
+        )} fixed top-0 h-dvh w-64 flex flex-col bg-white xl:visible xl:sticky xl:top-0 xl:h-screen xl:translate-x-0 xl:shadow-lg duration-500 ease-in-out`}
       >
         <div className="shrink-0 p-6 border-b border-gray-200">
           <div className="flex items-center">
@@ -309,13 +355,20 @@ const AdminLayout: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0">
         <header className="bg-white shadow-sm border-b border-gray-200">
           <div className="flex items-center gap-4 px-6 py-4">
-            <Menu
-              className="cursor-pointer xl:hidden"
+            <button
+              ref={drawerOpenerRef}
+              type="button"
+              aria-label="Buka menu admin"
+              aria-expanded={isDrawerOpen}
+              aria-controls={SIDEBAR_DRAWER_ID}
               onClick={() => {
                 overlay.changeStatusSideBarMobile(true);
                 overlay.changeStatus(true);
               }}
-            />
+              className="-m-2.5 shrink-0 rounded-md p-2.5 text-gray-700 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary xl:hidden"
+            >
+              <Menu className="h-6 w-6" aria-hidden="true" />
+            </button>
             <h2 className="text-2xl font-semibold text-gray-800">
               {adminHeaderTitle(menuItems, location.pathname)}
             </h2>

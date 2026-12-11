@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   desktopBreakpointCrossing,
+  drawerFocusAction,
+  shouldCloseDrawerOnKeyDown,
   sidebarDrawerClass,
   sidebarLayerClass,
 } from '../../src/utils/overlayLayers.ts';
@@ -25,23 +27,32 @@ describe('sidebarLayerClass', () => {
 });
 
 describe('sidebarDrawerClass', () => {
-  it('slides the drawer into view with its shadow when the mobile sidebar is open', () => {
+  it('slides the drawer into view, visible at once, with its shadow when the mobile sidebar is open', () => {
     assert.equal(
       sidebarDrawerClass({ status: true, statusSideBarMobile: true }),
-      'translate-x-0 shadow-lg',
+      'visible translate-x-0 shadow-lg transition-[transform,box-shadow]',
     );
   });
 
-  it('keeps the drawer off-screen when no overlay is shown', () => {
-    assert.equal(sidebarDrawerClass({ status: false, statusSideBarMobile: false }), '-translate-x-full');
+  it('hides the drawer off-screen once its slide ends when no overlay is shown', () => {
+    assert.equal(
+      sidebarDrawerClass({ status: false, statusSideBarMobile: false }),
+      'invisible -translate-x-full transition-[transform,box-shadow,visibility]',
+    );
   });
 
-  it('keeps the drawer off-screen while the overlay belongs to a dialog form', () => {
-    assert.equal(sidebarDrawerClass({ status: true, statusSideBarMobile: false }), '-translate-x-full');
+  it('keeps the drawer hidden while the overlay belongs to a dialog form', () => {
+    assert.equal(
+      sidebarDrawerClass({ status: true, statusSideBarMobile: false }),
+      'invisible -translate-x-full transition-[transform,box-shadow,visibility]',
+    );
   });
 
   it('ignores a stale sidebar flag once the overlay is closed', () => {
-    assert.equal(sidebarDrawerClass({ status: false, statusSideBarMobile: true }), '-translate-x-full');
+    assert.equal(
+      sidebarDrawerClass({ status: false, statusSideBarMobile: true }),
+      'invisible -translate-x-full transition-[transform,box-shadow,visibility]',
+    );
   });
 });
 
@@ -72,5 +83,53 @@ describe('desktopBreakpointCrossing', () => {
       closeSideBarMobile: false,
       closeBackdrop: false,
     });
+  });
+});
+
+describe('drawerFocusAction', () => {
+  it('moves focus into the drawer when it opens', () => {
+    assert.equal(drawerFocusAction({ wasOpen: false, isOpen: true }), 'focus-first');
+  });
+
+  it('returns focus to the opener when the drawer closes', () => {
+    assert.equal(drawerFocusAction({ wasOpen: true, isOpen: false }), 'restore-opener');
+  });
+
+  it('leaves focus alone while the drawer stays closed', () => {
+    assert.equal(drawerFocusAction({ wasOpen: false, isOpen: false }), 'none');
+  });
+
+  it('leaves focus alone while the drawer stays open', () => {
+    assert.equal(drawerFocusAction({ wasOpen: true, isOpen: true }), 'none');
+  });
+});
+
+describe('shouldCloseDrawerOnKeyDown', () => {
+  it('closes the open drawer on Escape', () => {
+    assert.equal(
+      shouldCloseDrawerOnKeyDown({ key: 'Escape', isOpen: true, defaultPrevented: false }),
+      true,
+    );
+  });
+
+  it('ignores Escape when the drawer is closed, as on the xl sidebar', () => {
+    assert.equal(
+      shouldCloseDrawerOnKeyDown({ key: 'Escape', isOpen: false, defaultPrevented: false }),
+      false,
+    );
+  });
+
+  it('ignores Escape that something inside the drawer already handled', () => {
+    assert.equal(
+      shouldCloseDrawerOnKeyDown({ key: 'Escape', isOpen: true, defaultPrevented: true }),
+      false,
+    );
+  });
+
+  it('ignores other keys', () => {
+    assert.equal(
+      shouldCloseDrawerOnKeyDown({ key: 'Enter', isOpen: true, defaultPrevented: false }),
+      false,
+    );
   });
 });
