@@ -56,7 +56,7 @@ const PhotoSpotForm: React.FC = () => {
         setBestHour(res.bestHour);
         setLocation(res.location);
         setLocationMap(res.location_map ?? '');
-        setNearestAttraction(res.nearestAttraction.length > 0 ? res.nearestAttraction : ['']);
+        setNearestAttraction(editableListRows(res.nearestAttraction));
         setTips(editableListRows(res.tips));
         setGalleriesUpdate(res.photo_spot_galleries ?? []);
         setIsLoading(false);
