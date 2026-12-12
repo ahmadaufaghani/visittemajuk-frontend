@@ -8,6 +8,7 @@ import Footer from './components/Footer';
 import ProtectedRoute from './components/admin/ProtectedRoute';
 import AdminLayout from './components/admin/AdminLayout';
 import ConfirmDialogHost from './components/ConfirmDialogHost';
+import { AdminRouteErrorBoundary, RouteErrorBoundary } from './components/ErrorBoundary';
 import Home from './pages/Home';
 import Destinations from './pages/Destinations';
 import DestinationDetail from './pages/DestinationDetail';
@@ -50,21 +51,23 @@ function App() {
             <div className="flex flex-col min-h-screen">
               <Navbar />
               <main className="flex-grow">
-                <Routes>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/destinasi" element={<Destinations />} />
-                  <Route path="/destinasi/:slug" element={<DestinationDetail />} />
-                  <Route path="/akomodasi" element={<Accommodations />} />
-                  <Route path="/akomodasi/:id" element={<AccommodationDetail />} />
-                  <Route path="/transportasi" element={<Transportation />} />
-                  <Route path="/kuliner" element={<Culinary />} />
-                  <Route path="/kuliner/:id" element={<CulinaryDetail />} />
-                  <Route path="/foto" element={<PhotoSpots />} />
-                  <Route path="/foto/:id" element={<PhotoSpotDetail />} />
-                  <Route path="/ulasan" element={<Reviews />} />
-                  <Route path="/artikel" element={<Articles />} />
-                  <Route path="/artikel/:slug" element={<ArticleDetail />} />
-                </Routes>
+                <RouteErrorBoundary variant="public">
+                  <Routes>
+                    <Route path="/" element={<Home />} />
+                    <Route path="/destinasi" element={<Destinations />} />
+                    <Route path="/destinasi/:slug" element={<DestinationDetail />} />
+                    <Route path="/akomodasi" element={<Accommodations />} />
+                    <Route path="/akomodasi/:id" element={<AccommodationDetail />} />
+                    <Route path="/transportasi" element={<Transportation />} />
+                    <Route path="/kuliner" element={<Culinary />} />
+                    <Route path="/kuliner/:id" element={<CulinaryDetail />} />
+                    <Route path="/foto" element={<PhotoSpots />} />
+                    <Route path="/foto/:id" element={<PhotoSpotDetail />} />
+                    <Route path="/ulasan" element={<Reviews />} />
+                    <Route path="/artikel" element={<Articles />} />
+                    <Route path="/artikel/:slug" element={<ArticleDetail />} />
+                  </Routes>
+                </RouteErrorBoundary>
               </main>
               <Footer />
             </div>
@@ -81,31 +84,33 @@ function App() {
               </UnsavedChangesProvider>
             </ProtectedRoute>
           }>
-            <Route index element={<DestinationList />} />
-            <Route path="destinations" element={<DestinationList />} />
-            <Route path="destinations/add" element={<DestinationForm />} />
-            <Route path="destinations/edit/:slug" element={<DestinationForm />} />
-            <Route path="accommodations" element={<AccommodationList />} />
-            <Route path="accommodations/add" element={<AccommodationForm />} />
-            <Route path="accommodations/edit/:id" element={<AccommodationForm />} />
-            <Route path="culinary" element={<CulinaryList />} />
-            <Route path="culinary/additional" element={<AdditionalCulinaryList/>} />
-            <Route path="culinary/add" element={<CulinaryForm />} />
-            <Route path="culinary/edit/:id" element={<CulinaryForm />} />
-            <Route path="photo-spots" element={<PhotoSpotList />} />
-            <Route path="photo-spots/add" element={<PhotoSpotForm />} />
-            <Route path="photo-spots/edit/:id" element={<PhotoSpotForm />} />
-            <Route path="photo-spots/photography-tips" element={<PhotographyTipList />} />
-            <Route path="photo-spots/photography-tips/add" element={<PhotographyTipForm />} />
-            <Route path="photo-spots/photography-tips/edit/:id" element={<PhotographyTipForm />} />
-            <Route path="transportations" element={<TransportationList />} />
-            <Route path="transportations/information" element={<AdditionalInformationList />} />
-            <Route path="transportations/add" element={<TransportationForm />} />
-            <Route path="transportations/edit/:id" element={<TransportationForm />} />
-            <Route path="settings" element={<SiteSettingsPage />} />
-            <Route path="articles" element={<ArticleList />} />
-            <Route path="articles/add" element={<ArticleForm />} />
-            <Route path="articles/edit/:id" element={<ArticleForm />} />
+            <Route element={<AdminRouteErrorBoundary />}>
+              <Route index element={<DestinationList />} />
+              <Route path="destinations" element={<DestinationList />} />
+              <Route path="destinations/add" element={<DestinationForm />} />
+              <Route path="destinations/edit/:slug" element={<DestinationForm />} />
+              <Route path="accommodations" element={<AccommodationList />} />
+              <Route path="accommodations/add" element={<AccommodationForm />} />
+              <Route path="accommodations/edit/:id" element={<AccommodationForm />} />
+              <Route path="culinary" element={<CulinaryList />} />
+              <Route path="culinary/additional" element={<AdditionalCulinaryList/>} />
+              <Route path="culinary/add" element={<CulinaryForm />} />
+              <Route path="culinary/edit/:id" element={<CulinaryForm />} />
+              <Route path="photo-spots" element={<PhotoSpotList />} />
+              <Route path="photo-spots/add" element={<PhotoSpotForm />} />
+              <Route path="photo-spots/edit/:id" element={<PhotoSpotForm />} />
+              <Route path="photo-spots/photography-tips" element={<PhotographyTipList />} />
+              <Route path="photo-spots/photography-tips/add" element={<PhotographyTipForm />} />
+              <Route path="photo-spots/photography-tips/edit/:id" element={<PhotographyTipForm />} />
+              <Route path="transportations" element={<TransportationList />} />
+              <Route path="transportations/information" element={<AdditionalInformationList />} />
+              <Route path="transportations/add" element={<TransportationForm />} />
+              <Route path="transportations/edit/:id" element={<TransportationForm />} />
+              <Route path="settings" element={<SiteSettingsPage />} />
+              <Route path="articles" element={<ArticleList />} />
+              <Route path="articles/add" element={<ArticleForm />} />
+              <Route path="articles/edit/:id" element={<ArticleForm />} />
+            </Route>
           </Route>
         </Routes>
       </Router>
