@@ -1,3 +1,82 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * react-slick controls, shared by every slider.
+ * The slider becomes a grid: the slide list fills the first row, and the
+ * arrows and dots share a control row under it (prev, dots, next). Nothing is
+ * positioned outside the slider, so the arrows never cover a slide or push the
+ * page wider. react-slick never adds `slick-dotted`, so the control row takes
+ * its own space in the flow; a slider without arrows or dots has no second row.
+ */
+.slick-slider {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  column-gap: 8px;
+  align-items: center;
+}
+
+.slick-slider > .slick-list {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.slick-slider > .slick-prev,
+.slick-slider > .slick-next {
+  position: static;
+  grid-row: 2;
+  width: 44px;
+  height: 44px;
+  margin-top: 16px;
+  transform: none;
+  border: 2px solid #6b7280;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: transparent;
+}
+
+.slick-slider > .slick-prev {
+  grid-column: 1;
+}
+
+.slick-slider > .slick-next {
+  grid-column: 3;
+}
+
+.slick-slider > .slick-prev:hover,
+.slick-slider > .slick-prev:focus,
+.slick-slider > .slick-next:hover,
+.slick-slider > .slick-next:focus {
+  background: #f3f4f6;
+  color: transparent;
+}
+
+.slick-slider > .slick-prev:focus-visible,
+.slick-slider > .slick-next:focus-visible {
+  outline: 3px solid #2e7d32;
+  outline-offset: 2px;
+}
+
+.slick-slider > .slick-prev::before,
+.slick-slider > .slick-next::before {
+  display: block;
+  line-height: 40px;
+  text-align: center;
+  color: #1f2937;
+  opacity: 1;
+}
+
+.slick-slider > .slick-dots {
+  position: static;
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  width: auto;
+  min-width: 0;
+  margin-top: 16px;
+}

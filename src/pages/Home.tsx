@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import Slider, { type Settings } from 'react-slick';
+import Slider from 'react-slick';
 import Hero from '../components/Hero';
 import SectionTitle from '../components/SectionTitle';
 import Card from '../components/Card';
@@ -8,6 +8,7 @@ import Testimonial from '../components/Testimonial';
 import { useAccommodations } from '../hooks/useAccommodations';
 import { useDestinations } from '../hooks/useDestinations';
 import { storageUrl } from '../utils/storageUrl';
+import { createSliderSettings } from '../utils/sliderSettings';
 import {
   Map,
   MapPin,
@@ -42,40 +43,6 @@ function formatAccommodationPrice(accommodation: { minPrice: number; maxPrice: n
     return formatRupiah(accommodation.minPrice);
   }
   return `${formatRupiah(accommodation.minPrice)} - ${formatRupiah(accommodation.maxPrice)}`;
-}
-
-function createBreakpointSliderSettings(itemCount: number, slidesToShow: number): Settings {
-  const canSlide = itemCount > slidesToShow;
-
-  return {
-    slidesToShow,
-    dots: canSlide,
-    arrows: canSlide,
-    infinite: canSlide,
-    autoplay: canSlide,
-  };
-}
-
-function createSliderSettings(itemCount: number, desktopSlidesToShow: number): Settings {
-  const tabletSlidesToShow = Math.min(desktopSlidesToShow, 2);
-  const mobileSlidesToShow = 1;
-
-  return {
-    ...createBreakpointSliderSettings(itemCount, desktopSlidesToShow),
-    speed: 500,
-    slidesToScroll: 1,
-    autoplaySpeed: 5000,
-    responsive: [
-      {
-        breakpoint: 1024,
-        settings: createBreakpointSliderSettings(itemCount, tabletSlidesToShow),
-      },
-      {
-        breakpoint: 640,
-        settings: createBreakpointSliderSettings(itemCount, mobileSlidesToShow),
-      },
-    ],
-  };
 }
 
 const Home: React.FC = () => {
@@ -194,7 +161,7 @@ const Home: React.FC = () => {
       />
 
       {intro && (
-        <section className="py-16 bg-white">
+        <section className="py-16 bg-white overflow-x-clip">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
               <div
@@ -259,8 +226,9 @@ const Home: React.FC = () => {
 
       <section className="py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-end mb-12">
+          <div className="flex flex-wrap justify-between items-end gap-4 mb-12">
             <SectionTitle
+              noBottomMargin
               title={resolveHomeSectionTitle(titles, 'destinations')}
               subtitle="Jelajahi tempat-tempat menarik di Temajuk"
             />
@@ -321,8 +289,9 @@ const Home: React.FC = () => {
 
       <section className="py-16 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-end mb-12">
+          <div className="flex flex-wrap justify-between items-end gap-4 mb-12">
             <SectionTitle
+              noBottomMargin
               title={resolveHomeSectionTitle(titles, 'accommodations')}
               subtitle="Temukan penginapan nyaman untuk liburan Anda"
             />
@@ -422,8 +391,9 @@ const Home: React.FC = () => {
 
       <section className="py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-end mb-12">
+          <div className="flex flex-wrap justify-between items-end gap-4 mb-12">
             <SectionTitle
+              noBottomMargin
               title={resolveHomeSectionTitle(titles, 'photo_spots')}
               subtitle="Abadikan momen liburan Anda di lokasi-lokasi menarik"
             />
@@ -482,8 +452,9 @@ const Home: React.FC = () => {
 
       <section className="py-16 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-end mb-12">
+          <div className="flex flex-wrap justify-between items-end gap-4 mb-12">
             <SectionTitle
+              noBottomMargin
               title={resolveHomeSectionTitle(titles, 'testimonials')}
               subtitle="Apa kata mereka tentang pengalaman di Temajuk"
             />

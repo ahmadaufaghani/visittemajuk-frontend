@@ -5,6 +5,7 @@ import Slider from 'react-slick';
 import { useAuth } from '../contexts/authContextValue';
 import { getPhotoSpot } from '../services/photoSpotsApi';
 import { storageUrl } from '../utils/storageUrl';
+import { createGallerySliderSettings } from '../utils/sliderSettings';
 import { toGoogleMapsEmbedUrl } from '../utils/locationMapUrl';
 import {
   photoSpotLoadFromData,
@@ -55,21 +56,13 @@ const PhotoSpotDetail: React.FC = () => {
   // A stored value outside the embed contract falls back to the location search link.
   const locationMapSrc = toGoogleMapsEmbedUrl(photoSpot?.location_map);
 
-  const sliderSettings = {
-    dots: true,
-    infinite: !(photoSpot && photoSpot.photo_spot_galleries.length === 1),
-    speed: 500,
-    slidesToShow: 1,
-    slidesToScroll: 1,
-    autoplay: true,
-    autoplaySpeed: 5000,
-  };
-
   const galleryImages = photoSpot
     ? photoSpot.photo_spot_galleries.length > 0
       ? photoSpot.photo_spot_galleries.map((gallery) => gallery.image)
       : [photoSpot.image]
     : [];
+
+  const sliderSettings = createGallerySliderSettings(galleryImages.length);
 
   if (load.status === 'loading') {
     return (
@@ -150,7 +143,7 @@ const PhotoSpotDetail: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="flex flex-col md:flex-row gap-8">
           {/* Main Content */}
-          <div className="md:w-2/3">
+          <div className="md:w-2/3 min-w-0">
             <div className="bg-white p-6 rounded-lg shadow-md mb-8">
               <h2 className="text-2xl font-bold text-gray-800 mb-4">Tentang {photoSpot.title}</h2>
               <p className="text-gray-600 mb-6 text-lg leading-relaxed">

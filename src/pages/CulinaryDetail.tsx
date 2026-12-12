@@ -6,6 +6,7 @@ import {Culinary} from "../types/culinary";
 import { getCulinary } from '../services/culinariesApi';
 import { useAuth } from '../contexts/authContextValue';
 import { storageUrl } from '../utils/storageUrl';
+import { createGallerySliderSettings } from '../utils/sliderSettings';
 import { toGoogleMapsEmbedUrl } from '../utils/locationMapUrl';
 import { useApiErrorHandler } from '../hooks/useApiErrorHandler';
 
@@ -36,15 +37,8 @@ const CulinaryDetail: React.FC = () => {
   // A stored value outside the embed contract is shown as the map placeholder.
   const locationMapSrc = toGoogleMapsEmbedUrl(detailCulinary?.location_map);
 
-  const sliderSettings = {
-    dots: true,
-    infinite: !(detailCulinary && detailCulinary.culinary_galleries.length === 1),
-    speed: 500,
-    slidesToShow: 1,
-    slidesToScroll: 1,
-    autoplay: true,
-    autoplaySpeed: 5000,
-  };
+  const culinaryGalleries = detailCulinary?.culinary_galleries ?? [];
+  const sliderSettings = createGallerySliderSettings(culinaryGalleries.length);
 
     if (isLoading) {
       return (
@@ -99,7 +93,7 @@ const CulinaryDetail: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="flex flex-col md:flex-row gap-8">
           {/* Main Content */}
-          <div className="md:w-2/3">
+          <div className="md:w-2/3 min-w-0">
             <div className="bg-white p-6 rounded-lg shadow-md mb-8">
               <h2 className="text-2xl font-bold text-gray-800 mb-4">Tentang {detailCulinary?.title}</h2>
               <p className="text-gray-600 mb-6 text-lg leading-relaxed">
@@ -144,27 +138,21 @@ const CulinaryDetail: React.FC = () => {
             {/* Gallery */}
             <div className="bg-white p-6 rounded-lg shadow-md">
               <h2 className="text-2xl font-bold text-gray-800 mb-4">Galeri</h2>
-              <Slider {...sliderSettings} className="gallery-slider mb-6">
-                {detailCulinary?.culinary_galleries.map((item, index) => (
-                  <div key={index} className="p-1">
-                    <img
-                      src={storageUrl(item.image)}
-                      alt={`${detailCulinary.title} - Gambar ${index + 1}`}
-                      className="w-full h-64 md:h-96 object-cover rounded-lg"
-                    />
-                  </div>
-                ))
-                }
-              </Slider>
-              {detailCulinary?.culinary_galleries && detailCulinary?.culinary_galleries.length === 0 
-              ? 
-               <div className="text-center mb-6">
-                  Galeri tidak ditemukan.
-                </div>
-              :
-              <></>
-              }
-             
+              {detailCulinary && culinaryGalleries.length > 0 ? (
+                <Slider {...sliderSettings} className="gallery-slider mb-6">
+                  {culinaryGalleries.map((item, index) => (
+                    <div key={index} className="p-1">
+                      <img
+                        src={storageUrl(item.image)}
+                        alt={`${detailCulinary.title} - Gambar ${index + 1}`}
+                        className="w-full h-64 md:h-96 object-cover rounded-lg"
+                      />
+                    </div>
+                  ))}
+                </Slider>
+              ) : (
+                <p className="text-gray-500">Galeri belum tersedia.</p>
+              )}
             </div>
           </div>
 

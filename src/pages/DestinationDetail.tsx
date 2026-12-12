@@ -7,6 +7,7 @@ import {
   type DestinationLoadState,
 } from '../utils/destinationLoad';
 import { storageUrl } from '../utils/storageUrl';
+import { createGallerySliderSettings } from '../utils/sliderSettings';
 import { toLocationMapLink } from '../utils/locationMapUrl';
 import { MapPin, Clock, DollarSign, CornerDownRight, ArrowLeft, RotateCcw } from 'lucide-react';
 import Slider from 'react-slick';
@@ -59,15 +60,7 @@ const DestinationDetail: React.FC = () => {
   // A stored value outside the link contract is shown as a missing map.
   const locationMapHref = toLocationMapLink(destination?.locationMap);
 
-  const sliderSettings = {
-    dots: true,
-    infinite: !(destination && destination.galleries.length === 1),
-    speed: 500,
-    slidesToShow: 1,
-    slidesToScroll: 1,
-    autoplay: true,
-    autoplaySpeed: 5000,
-  };
+  const sliderSettings = createGallerySliderSettings(destination?.galleries.length ?? 0);
 
   if (load.status === 'loading') {
     return (
@@ -148,7 +141,7 @@ const DestinationDetail: React.FC = () => {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="flex flex-col md:flex-row gap-8">
-          <div className="md:w-2/3">
+          <div className="md:w-2/3 min-w-0">
             <div className="bg-white p-6 rounded-lg shadow-md mb-8">
               <h2 className="text-2xl font-bold text-gray-800 mb-4">Tentang {destination.title}</h2>
               <p className="text-gray-600 mb-6 text-lg leading-relaxed">
