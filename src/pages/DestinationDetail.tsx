@@ -9,7 +9,18 @@ import {
 import { storageUrl } from '../utils/storageUrl';
 import { createGallerySliderSettings } from '../utils/sliderSettings';
 import { toLocationMapLink } from '../utils/locationMapUrl';
-import { MapPin, Clock, DollarSign, CornerDownRight, ArrowLeft, RotateCcw } from 'lucide-react';
+import { destinationReviewsPath } from '../utils/destinationLinks';
+import DetailHero from '../components/DetailHero';
+import {
+  MapPin,
+  Clock,
+  Ticket,
+  CornerDownRight,
+  ArrowLeft,
+  RotateCcw,
+  ExternalLink,
+  MessageSquare,
+} from 'lucide-react';
 import Slider from 'react-slick';
 
 const DestinationDetail: React.FC = () => {
@@ -117,85 +128,97 @@ const DestinationDetail: React.FC = () => {
     );
   }
 
-  const heroImageUrl = storageUrl(destination.image);
-  const { galleries } = destination;
+  const { galleries, facilities, activities, tips } = destination;
 
   return (
-    <div className="min-h-screen pt-20">
-      <div
-        className="w-full h-[50vh] bg-cover bg-center relative"
-        style={{ backgroundImage: `url(${heroImageUrl})` }}
-      >
-        <div className="absolute inset-0 bg-black bg-opacity-40"></div>
-        <div className="absolute bottom-0 left-0 w-full p-6">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <span className="bg-accent text-primary font-medium px-3 py-1 rounded-full text-sm">
-              {destination.category}
-            </span>
-            <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mt-2 font-heading">
-              {destination.title}
-            </h1>
-          </div>
-        </div>
-      </div>
+    // pt-16 matches the transparent Navbar's height at the top of the page.
+    <div className="min-h-screen pt-16">
+      <DetailHero
+        imageUrl={storageUrl(destination.image)}
+        category={destination.category}
+        title={destination.title}
+      />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <Link
+          to={backTo}
+          className="inline-flex items-center text-primary hover:text-primary-dark font-medium mb-6 transition-colors duration-300"
+        >
+          <ArrowLeft className="mr-2 h-5 w-5" aria-hidden="true" />
+          {backLabel}
+        </Link>
+
         <div className="flex flex-col md:flex-row gap-8">
           <div className="md:w-2/3 min-w-0">
             <div className="bg-white p-6 rounded-lg shadow-md mb-8">
               <h2 className="text-2xl font-bold text-gray-800 mb-4">Tentang {destination.title}</h2>
-              <p className="text-gray-600 mb-6 text-lg leading-relaxed">
+              <p className="text-gray-600 mb-6 text-lg leading-relaxed whitespace-pre-line">
                 {destination.fullDescription}
               </p>
 
               <div className="flex flex-wrap gap-4 mb-8">
                 <div className="flex items-center bg-gray-100 px-4 py-2 rounded-md">
-                  <MapPin className="h-5 w-5 text-primary mr-2" />
+                  <MapPin className="h-5 w-5 text-primary mr-2" aria-hidden="true" />
+                  <span className="sr-only">Lokasi: </span>
                   <span className="text-gray-700">{destination.location}</span>
                 </div>
                 <div className="flex items-center bg-gray-100 px-4 py-2 rounded-md">
-                  <Clock className="h-5 w-5 text-primary mr-2" />
+                  <Clock className="h-5 w-5 text-primary mr-2" aria-hidden="true" />
+                  <span className="sr-only">Jam buka: </span>
                   <span className="text-gray-700">{destination.openHours}</span>
                 </div>
                 <div className="flex items-center bg-gray-100 px-4 py-2 rounded-md">
-                  <DollarSign className="h-5 w-5 text-primary mr-2" />
+                  <Ticket className="h-5 w-5 text-primary mr-2" aria-hidden="true" />
+                  <span className="sr-only">Harga tiket: </span>
                   <span className="text-gray-700">{destination.price}</span>
                 </div>
               </div>
 
-              <h3 className="text-xl font-semibold text-gray-800 mb-3">Fasilitas</h3>
-              <div className="flex flex-wrap gap-2 mb-6">
-                {destination.facilities.map((facility, index) => (
-                  <span
-                    key={index}
-                    className="bg-primary bg-opacity-10 text-primary px-3 py-1 rounded-full text-sm"
-                  >
-                    {facility}
-                  </span>
-                ))}
-              </div>
+              {facilities.length > 0 && (
+                <>
+                  <h3 className="text-xl font-semibold text-gray-800 mb-3">Fasilitas</h3>
+                  <div className="flex flex-wrap gap-2 mb-6">
+                    {facilities.map((facility, index) => (
+                      <span
+                        key={index}
+                        className="bg-primary bg-opacity-10 text-primary px-3 py-1 rounded-full text-sm"
+                      >
+                        {facility}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              )}
 
-              <h3 className="text-xl font-semibold text-gray-800 mb-3">Aktivitas</h3>
-              <div className="flex flex-wrap gap-2 mb-6">
-                {destination.activities.map((activity, index) => (
-                  <span
-                    key={index}
-                    className="bg-accent bg-opacity-20 text-primary-dark px-3 py-1 rounded-full text-sm"
-                  >
-                    {activity}
-                  </span>
-                ))}
-              </div>
+              {activities.length > 0 && (
+                <>
+                  <h3 className="text-xl font-semibold text-gray-800 mb-3">Aktivitas</h3>
+                  <div className="flex flex-wrap gap-2 mb-6">
+                    {activities.map((activity, index) => (
+                      <span
+                        key={index}
+                        className="bg-accent bg-opacity-20 text-primary-dark px-3 py-1 rounded-full text-sm"
+                      >
+                        {activity}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              )}
 
-              <h3 className="text-xl font-semibold text-gray-800 mb-3">Tips Kunjungan</h3>
-              <ul className="list-none mb-6">
-                {destination.tips.map((tip, index) => (
-                  <li key={index} className="flex mb-2">
-                    <CornerDownRight className="h-5 w-5 text-primary mr-2 flex-shrink-0 mt-1" />
-                    <span className="text-gray-600">{tip}</span>
-                  </li>
-                ))}
-              </ul>
+              {tips.length > 0 && (
+                <>
+                  <h3 className="text-xl font-semibold text-gray-800 mb-3">Tips Kunjungan</h3>
+                  <ul className="list-none mb-6">
+                    {tips.map((tip, index) => (
+                      <li key={index} className="flex mb-2">
+                        <CornerDownRight className="h-5 w-5 text-primary mr-2 flex-shrink-0 mt-1" />
+                        <span className="text-gray-600">{tip}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
 
             <div className="bg-white p-6 rounded-lg shadow-md">
@@ -221,53 +244,32 @@ const DestinationDetail: React.FC = () => {
           <div className="md:w-1/3">
             <div className="bg-white p-6 rounded-lg shadow-md sticky top-24">
               <h3 className="text-xl font-semibold text-gray-800 mb-4">Lokasi</h3>
-              <div className="aspect-video bg-gray-200 rounded-lg mb-6 overflow-hidden">
-                {locationMapHref ? (
-                  <a
-                    href={locationMapHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block w-full h-full"
-                  >
-                    <img
-                      src="/images/maps-pantai-temajuk.png"
-                      alt={`Peta Lokasi ${destination.title}`}
-                      className="w-full h-full object-cover"
-                    />
-                  </a>
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-gray-500">
-                    <MapPin className="h-8 w-8 mr-2" />
-                    <span>Peta belum tersedia</span>
-                  </div>
-                )}
-              </div>
-
-              <h3 className="text-xl font-semibold text-gray-800 mb-4">Informasi Lainnya</h3>
-              <div className="border-t border-gray-200 pt-4">
-                <div className="mb-3">
-                  <span className="font-medium text-gray-700">Kategori:</span>
-                  <span className="ml-2 text-gray-600">{destination.category}</span>
-                </div>
-                <div className="mb-3">
-                  <span className="font-medium text-gray-700">Harga Tiket:</span>
-                  <span className="ml-2 text-gray-600">{destination.price}</span>
-                </div>
-                <div className="mb-3">
-                  <span className="font-medium text-gray-700">Jam Buka:</span>
-                  <span className="ml-2 text-gray-600">{destination.openHours}</span>
-                </div>
-              </div>
-
-              <div className="mt-6">
-                <Link
-                  to={backTo}
-                  className="inline-flex items-center bg-primary hover:bg-primary-dark text-white font-medium px-6 py-3 rounded-md shadow w-full justify-center transition-colors duration-300"
+              {locationMapHref ? (
+                <a
+                  href={locationMapHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center w-full bg-primary hover:bg-primary-dark text-white font-medium px-6 py-3 rounded-md shadow transition-colors duration-300"
                 >
-                  <ArrowLeft className="mr-2 h-5 w-5" />
-                  {backLabel}
-                </Link>
-              </div>
+                  <ExternalLink className="mr-2 h-5 w-5" aria-hidden="true" />
+                  Buka di Google Maps
+                  <span className="sr-only"> (membuka tab baru)</span>
+                </a>
+              ) : (
+                <p className="flex items-center text-gray-500">
+                  <MapPin className="h-5 w-5 mr-2" aria-hidden="true" />
+                  Peta belum tersedia
+                </p>
+              )}
+
+              <h3 className="text-xl font-semibold text-gray-800 mt-6 mb-4">Ulasan</h3>
+              <Link
+                to={destinationReviewsPath(destination.id)}
+                className="inline-flex items-center text-primary hover:text-primary-dark font-medium transition-colors duration-300"
+              >
+                <MessageSquare className="mr-2 h-5 w-5" aria-hidden="true" />
+                Lihat ulasan destinasi ini
+              </Link>
             </div>
           </div>
         </div>
