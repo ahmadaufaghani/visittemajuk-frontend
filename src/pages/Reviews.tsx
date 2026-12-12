@@ -43,16 +43,16 @@ const reviewErrorId = (field: ReviewField) => `review-${field}-error`;
 const DESTINATION_RELOAD_BUTTON_ID = 'destination-reload';
 
 /**
- * Focuses the first field, in page order, that has a message or a stand-in focus target in
- * `blockedFocusIds`, which then takes the focus. Returns whether one did.
+ * Focuses the first field, in page order, that has a message or an entry in `fallbackFocusIds`,
+ * the element that takes the focus for a field whose own control cannot. Returns whether one did.
  */
 function focusFirstReviewError(
   errors: FieldErrors,
-  blockedFocusIds: Partial<Record<ReviewField, string>> = {},
+  fallbackFocusIds: Partial<Record<ReviewField, string>> = {},
 ): boolean {
-  const first = REVIEW_FIELD_ORDER.find((field) => errors[field] || blockedFocusIds[field]);
+  const first = REVIEW_FIELD_ORDER.find((field) => errors[field] || fallbackFocusIds[field]);
   if (!first) return false;
-  document.getElementById(blockedFocusIds[first] ?? REVIEW_FIELD_ELEMENT_IDS[first])?.focus();
+  document.getElementById(fallbackFocusIds[first] ?? REVIEW_FIELD_ELEMENT_IDS[first])?.focus();
   return true;
 }
 
@@ -197,10 +197,10 @@ const Reviews: React.FC = () => {
       delete clientErrors.destination_slug;
     }
     setFieldErrors(clientErrors);
-    const blockedFocusIds = destinationsError
+    const fallbackFocusIds = destinationsError
       ? { destination_slug: DESTINATION_RELOAD_BUTTON_ID }
       : {};
-    if (focusFirstReviewError(clientErrors, blockedFocusIds) || !isDestinationListReady) {
+    if (focusFirstReviewError(clientErrors, fallbackFocusIds) || !isDestinationListReady) {
       return;
     }
 

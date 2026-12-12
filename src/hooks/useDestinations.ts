@@ -5,6 +5,7 @@ import type {
   Destination,
   DestinationListMeta,
   DestinationListParams,
+  DestinationListResult,
 } from '../types/destination';
 
 const emptyDestinationListMeta: DestinationListMeta = {
@@ -82,7 +83,7 @@ export function useDestinations(options: UseDestinationsOptions = {}) {
       const fetchDestinations = admin
         ? (params: DestinationListParams) => getAdminDestinations(params, token ?? '')
         : getDestinations;
-      let result: { destinations: Destination[]; meta: DestinationListMeta };
+      let result: DestinationListResult;
 
       if (allPages) {
         const allPagesResult = await fetchAllPages(
