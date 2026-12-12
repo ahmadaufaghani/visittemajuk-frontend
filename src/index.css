@@ -31,9 +31,9 @@
   height: 44px;
   margin-top: 16px;
   transform: none;
-  border: 2px solid #6b7280;
+  border: 2px solid theme('colors.gray.500');
   border-radius: 9999px;
-  background: #ffffff;
+  background: theme('colors.white');
   color: transparent;
 }
 
@@ -49,13 +49,13 @@
 .slick-slider > .slick-prev:focus,
 .slick-slider > .slick-next:hover,
 .slick-slider > .slick-next:focus {
-  background: #f3f4f6;
+  background: theme('colors.gray.100');
   color: transparent;
 }
 
 .slick-slider > .slick-prev:focus-visible,
 .slick-slider > .slick-next:focus-visible {
-  outline: 3px solid #2e7d32;
+  outline: 3px solid theme('colors.primary.DEFAULT');
   outline-offset: 2px;
 }
 
@@ -64,7 +64,7 @@
   display: block;
   line-height: 40px;
   text-align: center;
-  color: #1f2937;
+  color: theme('colors.gray.800');
   opacity: 1;
 }
 

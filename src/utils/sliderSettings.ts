@@ -2,6 +2,12 @@ import type { Settings } from 'react-slick';
 
 // Kept free of JSX and runtime react-slick imports so the unit tests can load it.
 
+const SLIDE_MOTION: Settings = {
+  speed: 500,
+  slidesToScroll: 1,
+  autoplaySpeed: 5000,
+};
+
 export function createBreakpointSliderSettings(itemCount: number, slidesToShow: number): Settings {
   const canSlide = itemCount > slidesToShow;
 
@@ -20,9 +26,7 @@ export function createSliderSettings(itemCount: number, desktopSlidesToShow: num
 
   return {
     ...createBreakpointSliderSettings(itemCount, desktopSlidesToShow),
-    speed: 500,
-    slidesToScroll: 1,
-    autoplaySpeed: 5000,
+    ...SLIDE_MOTION,
     responsive: [
       {
         breakpoint: 1024,
@@ -40,8 +44,6 @@ export function createSliderSettings(itemCount: number, desktopSlidesToShow: num
 export function createGallerySliderSettings(imageCount: number): Settings {
   return {
     ...createBreakpointSliderSettings(imageCount, 1),
-    speed: 500,
-    slidesToScroll: 1,
-    autoplaySpeed: 5000,
+    ...SLIDE_MOTION,
   };
 }
