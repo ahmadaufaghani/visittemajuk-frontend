@@ -2,7 +2,8 @@ import { Component, useCallback, type ErrorInfo, type ReactNode } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useOverlay } from '../contexts/OverlayContext';
 
-type Variant = 'public' | 'admin' | 'root';
+type RouteVariant = 'public' | 'admin';
+type Variant = RouteVariant | 'root';
 
 interface ErrorBoundaryProps {
   variant: Variant;
@@ -17,7 +18,7 @@ interface ErrorBoundaryState {
   hasError: boolean;
 }
 
-const HOME_LINKS: Record<Exclude<Variant, 'root'>, { to: string; label: string }> = {
+const HOME_LINKS: Record<RouteVariant, { to: string; label: string }> = {
   public: { to: '/', label: 'Kembali ke Beranda' },
   admin: { to: '/admin', label: 'Kembali ke halaman awal admin' },
 };
@@ -90,7 +91,7 @@ export function RouteErrorBoundary({
   onError,
   children,
 }: {
-  variant: 'public' | 'admin';
+  variant: RouteVariant;
   onError?: () => void;
   children: ReactNode;
 }) {
