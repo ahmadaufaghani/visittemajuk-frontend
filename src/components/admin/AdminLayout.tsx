@@ -30,6 +30,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useOverlay } from '../../contexts/OverlayContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import {
   desktopBreakpointCrossing,
   drawerFocusAction,
@@ -92,19 +93,19 @@ const AdminLayout: React.FC = () => {
   const [idOpenedSubMenu, setIdOpenedSubMenu] = useState<number>(0);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const overlay = useOverlay();
-  const { changeStatus, changeStatusSideBarMobile, changeStatusDialogForm, statusDialogForm } = overlay;
+  const { changeStatus, changeStatusSideBarMobile, openDrawer, resetOverlay, statusDialogForm } = overlay;
   const isDrawerOpen = isSidebarDrawerOpen(overlay);
   const drawerRef = useRef<HTMLDivElement>(null);
   const drawerOpenerRef = useRef<HTMLButtonElement>(null);
   const wasDrawerOpenRef = useRef(isDrawerOpen);
 
+  useBodyScrollLock(isDrawerOpen);
+
   // Runs before paint so a dialog or backdrop left open on the previous route
   // (for example after the browser Back button) never shows for a frame.
   useLayoutEffect(() => {
-    changeStatusSideBarMobile(false);
-    changeStatusDialogForm(false);
-    changeStatus(false);
-  }, [location.pathname, changeStatus, changeStatusSideBarMobile, changeStatusDialogForm]);
+    resetOverlay();
+  }, [location.pathname, resetOverlay]);
 
   const isActive = (route: AdminRoute) => isAdminRouteActive(menuItems, route, location.pathname);
 
@@ -114,9 +115,7 @@ const AdminLayout: React.FC = () => {
     afterNavigate?: () => void,
   ) => {
     const closeSidebar = () => {
-      overlay.changeStatusSideBarMobile(false);
-      overlay.changeStatusDialogForm(false);
-      overlay.changeStatus(false);
+      resetOverlay();
       afterNavigate?.();
     };
 
@@ -204,8 +203,7 @@ const AdminLayout: React.FC = () => {
   }, [isDrawerOpen]);
 
   const closeDrawer = () => {
-    changeStatusSideBarMobile(false);
-    changeStatus(false);
+    resetOverlay();
   };
 
   // On the drawer and on its floating close button, which sits outside the
@@ -231,11 +229,7 @@ const AdminLayout: React.FC = () => {
   return (
     <div className="relative min-h-screen bg-gray-100 xl:flex">
       <div
-        onClick={() => {
-          overlay.changeStatusSideBarMobile(false);
-          overlay.changeStatusDialogForm(false);
-          overlay.changeStatus(false);
-        }}
+        onClick={resetOverlay}
         className={`${overlay.status ? 'absolute' : 'hidden'} bg-black/80 backdrop-blur w-full h-full z-10`}
       ></div>
 
@@ -365,10 +359,7 @@ const AdminLayout: React.FC = () => {
               aria-label="Buka menu admin"
               aria-expanded={isDrawerOpen}
               aria-controls={SIDEBAR_DRAWER_ID}
-              onClick={() => {
-                overlay.changeStatusSideBarMobile(true);
-                overlay.changeStatus(true);
-              }}
+              onClick={openDrawer}
               className="-m-2.5 shrink-0 rounded-md p-2.5 text-gray-700 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary xl:hidden"
             >
               <Menu className="h-6 w-6" aria-hidden="true" />

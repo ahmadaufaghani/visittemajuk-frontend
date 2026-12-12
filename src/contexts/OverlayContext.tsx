@@ -7,6 +7,8 @@ export interface OverlayContextType {
     changeStatus: (value: boolean) => void;
     changeStatusSideBarMobile: (value: boolean) => void;
     changeStatusDialogForm: (value: boolean) => void;
+    openDrawer: () => void;
+    resetOverlay: () => void;
 }
 
 const OverlayContext = createContext<OverlayContextType | undefined>(undefined);
@@ -28,9 +30,39 @@ export const OverlayProvider = ({children}:{children:React.ReactNode}) => {
         setStatusDialogForm(value);
     }, []);
 
+    const openDrawer = useCallback(() => {
+        setStatusSideBarMobile(true);
+        setStatusDialogForm(false);
+        setStatus(true);
+    }, []);
+
+    const resetOverlay = useCallback(() => {
+        setStatusSideBarMobile(false);
+        setStatusDialogForm(false);
+        setStatus(false);
+    }, []);
+
     const value = useMemo<OverlayContextType>(
-        () => ({status, statusSideBarMobile, statusDialogForm, changeStatus, changeStatusSideBarMobile, changeStatusDialogForm}),
-        [status, statusSideBarMobile, statusDialogForm, changeStatus, changeStatusSideBarMobile, changeStatusDialogForm],
+        () => ({
+            status,
+            statusSideBarMobile,
+            statusDialogForm,
+            changeStatus,
+            changeStatusSideBarMobile,
+            changeStatusDialogForm,
+            openDrawer,
+            resetOverlay,
+        }),
+        [
+            status,
+            statusSideBarMobile,
+            statusDialogForm,
+            changeStatus,
+            changeStatusSideBarMobile,
+            changeStatusDialogForm,
+            openDrawer,
+            resetOverlay,
+        ],
     );
 
     return (

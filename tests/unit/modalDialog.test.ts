@@ -69,6 +69,31 @@ describe('createScrollLock', () => {
     assert.equal(target.style.overflow, 'auto');
   });
 
+  it('keeps the lock when an inner holder releases before an outer holder', () => {
+    const target = makeTarget('scroll');
+    const lock = createScrollLock(() => target);
+    const releaseOuter = lock.acquire();
+    const releaseInner = lock.acquire();
+    releaseInner();
+    assert.equal(target.style.overflow, 'hidden');
+    releaseOuter();
+    assert.equal(target.style.overflow, 'scroll');
+  });
+
+  it('keeps the lock across a remount cycle while another holder stays active', () => {
+    const target = makeTarget('auto');
+    const lock = createScrollLock(() => target);
+    const releaseDrawer = lock.acquire();
+    const releaseModalFirstMount = lock.acquire();
+    releaseModalFirstMount();
+    assert.equal(target.style.overflow, 'hidden');
+    const releaseModalRemount = lock.acquire();
+    releaseDrawer();
+    assert.equal(target.style.overflow, 'hidden');
+    releaseModalRemount();
+    assert.equal(target.style.overflow, 'auto');
+  });
+
   it('saves the value present at the next first acquire', () => {
     const target = makeTarget('auto');
     const lock = createScrollLock(() => target);

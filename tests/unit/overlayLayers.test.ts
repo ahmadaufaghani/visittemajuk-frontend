@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
   desktopBreakpointCrossing,
   drawerFocusAction,
+  isSidebarDrawerOpen,
   shouldCloseDrawerOnKeyDown,
   sidebarDrawerClass,
   sidebarLayerClass,
@@ -23,6 +24,15 @@ describe('sidebarLayerClass', () => {
 
   it('ignores a stale dialog flag once the overlay is closed', () => {
     assert.equal(sidebarLayerClass({ status: false, statusDialogForm: true }), 'z-10');
+  });
+});
+
+describe('isSidebarDrawerOpen', () => {
+  it('returns true only when both the overlay and mobile sidebar flags are active', () => {
+    assert.equal(isSidebarDrawerOpen({ status: true, statusSideBarMobile: true }), true);
+    assert.equal(isSidebarDrawerOpen({ status: false, statusSideBarMobile: true }), false);
+    assert.equal(isSidebarDrawerOpen({ status: true, statusSideBarMobile: false }), false);
+    assert.equal(isSidebarDrawerOpen({ status: false, statusSideBarMobile: false }), false);
   });
 });
 

@@ -1,4 +1,4 @@
-import { Component, useCallback, type ErrorInfo, type ReactNode } from 'react';
+import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useOverlay } from '../contexts/OverlayContext';
 
@@ -107,15 +107,10 @@ export function RouteErrorBoundary({
 // A page that crashes with a dialog open leaves AdminLayout's backdrop up,
 // covering the sidebar and the fallback, so the overlay is closed on error.
 export function AdminRouteErrorBoundary() {
-  const { changeStatus, changeStatusDialogForm, changeStatusSideBarMobile } = useOverlay();
-  const closeOverlay = useCallback(() => {
-    changeStatusSideBarMobile(false);
-    changeStatusDialogForm(false);
-    changeStatus(false);
-  }, [changeStatus, changeStatusDialogForm, changeStatusSideBarMobile]);
+  const { resetOverlay } = useOverlay();
 
   return (
-    <RouteErrorBoundary variant="admin" onError={closeOverlay}>
+    <RouteErrorBoundary variant="admin" onError={resetOverlay}>
       <Outlet />
     </RouteErrorBoundary>
   );

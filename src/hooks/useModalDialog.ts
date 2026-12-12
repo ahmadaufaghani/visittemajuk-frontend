@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
-import { createScrollLock, nextTrapIndex } from '../utils/modalDialog';
+import { nextTrapIndex } from '../utils/modalDialog';
+import { useBodyScrollLock } from './useBodyScrollLock';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -12,9 +13,6 @@ const FOCUSABLE_SELECTOR = [
   '[contenteditable]:not([contenteditable="false"])',
   '[tabindex]',
 ].join(',');
-
-// One counter for every dialog on the page, so stacked dialogs share the lock.
-const bodyScrollLock = createScrollLock(() => document.body);
 
 function getFocusableElements(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
@@ -70,13 +68,14 @@ export function useModalDialog<T extends HTMLElement = HTMLDivElement>({
     latestInitialFocusRef.current = initialFocusRef;
   });
 
+  useBodyScrollLock(isOpen);
+
   useEffect(() => {
     if (!isOpen) {
       return;
     }
 
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const releaseScrollLock = bodyScrollLock.acquire();
 
     const container = containerRef.current;
     if (container) {
@@ -128,7 +127,6 @@ export function useModalDialog<T extends HTMLElement = HTMLDivElement>({
 
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      releaseScrollLock();
       // preventScroll keeps the page where it was before the dialog opened.
       if (previouslyFocused?.isConnected) {
         previouslyFocused.focus({ preventScroll: true });
