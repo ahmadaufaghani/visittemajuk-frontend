@@ -483,7 +483,10 @@ const DestinationList: React.FC = () => {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {destinations.map((destination) => (
+              {destinations.map((destination) => {
+                const openHours = truncateText(destination.openHours, OPEN_HOURS_MAX_LENGTH);
+
+                return (
                 <tr key={destination.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4">
                       <img
@@ -512,9 +515,9 @@ const DestinationList: React.FC = () => {
                   </td>
                   <td
                     className="px-6 py-4 text-sm text-gray-900"
-                    title={destination.openHours.length > OPEN_HOURS_MAX_LENGTH ? destination.openHours : undefined}
+                    title={openHours !== destination.openHours ? destination.openHours : undefined}
                   >
-                    {truncateText(destination.openHours, OPEN_HOURS_MAX_LENGTH)}
+                    {openHours}
                   </td>
                   <td className="px-6 py-4 text-right text-sm font-medium">
                     <div className="flex justify-end space-x-2">
@@ -544,7 +547,8 @@ const DestinationList: React.FC = () => {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

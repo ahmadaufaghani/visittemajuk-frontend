@@ -2,7 +2,7 @@ import { useCallback, useState, type SetStateAction } from 'react';
 import { useDebounce } from './useDebounce';
 import { settleSearch, type AdminListSearchState } from '../utils/adminListSearch';
 
-export const ADMIN_LIST_SEARCH_DELAY_MS = 300;
+const ADMIN_LIST_SEARCH_DELAY_MS = 300;
 
 /**
  * A new object for every edit, so a settled draft is told apart by identity: after
@@ -17,8 +17,8 @@ const EMPTY_STATE: AdminListSearchState = { search: '', page: 1 };
 
 /**
  * Search box and page of an admin list. The input shows `searchDraft`; the data
- * hook takes `search`, the trimmed draft once it has settled for 300 ms, and
- * `page`. A newly applied keyword returns to page 1 in the same render, so the
+ * hook takes `search`, the trimmed draft once it has settled for
+ * `ADMIN_LIST_SEARCH_DELAY_MS`, and `page`. A newly applied keyword returns to page 1 in the same render, so the
  * data hook never sees the new keyword with the old page.
  */
 export function useAdminListSearch() {
