@@ -25,10 +25,7 @@ interface UsePhotoSpotsOptions {
   admin?: boolean;
   token?: string | null;
   enabled?: boolean;
-  allPages?: boolean;
 }
-
-const allPagesPerPage = 50;
 
 export function usePhotoSpots(options: UsePhotoSpotsOptions = {}) {
   const {
@@ -36,7 +33,6 @@ export function usePhotoSpots(options: UsePhotoSpotsOptions = {}) {
     admin = false,
     token = null,
     enabled = true,
-    allPages = false,
   } = options;
   const search = params?.search ?? '';
   const category = params?.category ?? '';
@@ -81,34 +77,7 @@ export function usePhotoSpots(options: UsePhotoSpotsOptions = {}) {
       const fetchPhotoSpots = admin
         ? (listParams: PhotoSpotListParams) => getAdminPhotoSpots(listParams, token ?? '')
         : getPhotoSpots;
-      let result = await fetchPhotoSpots({
-        ...requestParams,
-        page: allPages ? 1 : page,
-        perPage: allPages ? (perPage ?? allPagesPerPage) : perPage,
-      });
-
-      if (allPages) {
-        let currentPage = result.meta.pagination.current_page;
-        const lastPage = result.meta.pagination.last_page;
-        const combinedPhotoSpots = [...result.photoSpots];
-
-        while (currentPage < lastPage) {
-          currentPage += 1;
-          const nextResult = await fetchPhotoSpots({
-            ...requestParams,
-            page: currentPage,
-            perPage: result.meta.pagination.per_page,
-          });
-
-          combinedPhotoSpots.push(...nextResult.photoSpots);
-          result = nextResult;
-        }
-
-        result = {
-          photoSpots: combinedPhotoSpots,
-          meta: result.meta,
-        };
-      }
+      const result = await fetchPhotoSpots(requestParams);
 
       if (activeRequestId !== requestId.current) {
         return;
@@ -125,7 +94,7 @@ export function usePhotoSpots(options: UsePhotoSpotsOptions = {}) {
         setIsLoading(false);
       }
     }
-  }, [admin, allPages, category, enabled, page, perPage, search, token]);
+  }, [admin, category, enabled, page, perPage, search, token]);
 
   useEffect(() => {
     void reload();

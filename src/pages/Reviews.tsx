@@ -39,11 +39,20 @@ const REVIEW_FIELD_ELEMENT_IDS: Record<ReviewField, string> = {
 
 const reviewErrorId = (field: ReviewField) => `review-${field}-error`;
 
-/** Focuses the first field, in page order, that has a message. Returns whether one did. */
-function focusFirstReviewError(errors: FieldErrors): boolean {
-  const first = REVIEW_FIELD_ORDER.find((field) => errors[field]);
+/** The form's reload button for the destination list, shown when the list failed to load. */
+const DESTINATION_RELOAD_BUTTON_ID = 'destination-reload';
+
+/**
+ * Focuses the first field, in page order, that has a message or a stand-in focus target in
+ * `blockedFocusIds`, which then takes the focus. Returns whether one did.
+ */
+function focusFirstReviewError(
+  errors: FieldErrors,
+  blockedFocusIds: Partial<Record<ReviewField, string>> = {},
+): boolean {
+  const first = REVIEW_FIELD_ORDER.find((field) => errors[field] || blockedFocusIds[field]);
   if (!first) return false;
-  document.getElementById(REVIEW_FIELD_ELEMENT_IDS[first])?.focus();
+  document.getElementById(blockedFocusIds[first] ?? REVIEW_FIELD_ELEMENT_IDS[first])?.focus();
   return true;
 }
 
@@ -109,6 +118,7 @@ const Reviews: React.FC = () => {
     destinations,
     isLoading: isLoadingDestinations,
     error: destinationsError,
+    reload: reloadDestinations,
   } = useDestinations({
     params: { perPage: 50 },
     allPages: true,
@@ -133,6 +143,12 @@ const Reviews: React.FC = () => {
     },
   });
   const isLoading = isLoadingList || !isSettled;
+  const isDestinationListReady = !isLoadingDestinations && !destinationsError;
+  const destinationPlaceholder = (readyText: string) => {
+    if (isLoadingDestinations) return 'Memuat destinasi...';
+    if (destinationsError) return 'Destinasi gagal dimuat';
+    return readyText;
+  };
   const hasActiveFilters = Boolean(search || filters.destination || filters.rating);
   const canGoToPreviousPage = page > 1;
   const canGoToNextPage = page < pagination.last_page;
@@ -175,8 +191,16 @@ const Reviews: React.FC = () => {
       rating: formRating,
       text: formReviews,
     });
+    // Without a destination list the field's placeholder or load error already says why no
+    // destination can be picked, and its disabled select cannot take the focus.
+    if (!isDestinationListReady) {
+      delete clientErrors.destination_slug;
+    }
     setFieldErrors(clientErrors);
-    if (focusFirstReviewError(clientErrors)) {
+    const blockedFocusIds = destinationsError
+      ? { destination_slug: DESTINATION_RELOAD_BUTTON_ID }
+      : {};
+    if (focusFirstReviewError(clientErrors, blockedFocusIds) || !isDestinationListReady) {
       return;
     }
 
@@ -263,21 +287,31 @@ const Reviews: React.FC = () => {
             </div>
 
             <div className="flex flex-col md:flex-row gap-4 items-center">
-              <div className="w-full md:w-1/3">
+              <div className="w-full md:w-1/3 flex items-center gap-2">
                 <select
                   id="destination-filter"
                   name="destination"
-                  className="w-full px-4 py-2 rounded-md border-2 border-gray-200 focus:border-primary focus:outline-none"
+                  className="w-full px-4 py-2 rounded-md border-2 border-gray-200 focus:border-primary focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed"
                   value={filters.destination}
+                  disabled={!isDestinationListReady}
                   onChange={(event) => listQuery.setFilter('destination', event.target.value)}
                 >
-                  <option value={ALL_DESTINATIONS}>Semua Destinasi</option>
+                  <option value={ALL_DESTINATIONS}>{destinationPlaceholder('Semua Destinasi')}</option>
                   {destinationOptions.map((destination) => (
                     <option key={destination.slug} value={destination.slug}>
                       {destination.title}
                     </option>
                   ))}
                 </select>
+                {destinationsError && (
+                  <button
+                    type="button"
+                    className="shrink-0 px-3 py-2 rounded-md border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                    onClick={() => void reloadDestinations()}
+                  >
+                    Muat ulang
+                  </button>
+                )}
               </div>
 
               <div className="w-full md:w-1/3 flex items-center">
@@ -436,21 +470,32 @@ const Reviews: React.FC = () => {
                   id="destination"
                   {...reviewFieldProps('destination_slug')}
                   value={formDestination}
-                  disabled={isLoadingDestinations}
+                  disabled={!isDestinationListReady}
                   onChange={(event) => {
                     setFormDestination(event.target.value);
                     clearFieldError('destination_slug');
                   }}
                 >
-                  <option value="">
-                    {isLoadingDestinations ? 'Memuat destinasi...' : 'Pilih Destinasi'}
-                  </option>
+                  <option value="">{destinationPlaceholder('Pilih Destinasi')}</option>
                   {destinationOptions.map((destination) => (
                     <option key={destination.slug} value={destination.slug}>
                       {destination.title}
                     </option>
                   ))}
                 </select>
+                {destinationsError && (
+                  <div role="alert" className="mt-1 flex items-center gap-3 text-sm text-red-600">
+                    <p>Daftar destinasi gagal dimuat.</p>
+                    <button
+                      id={DESTINATION_RELOAD_BUTTON_ID}
+                      type="button"
+                      className="font-medium text-primary underline hover:text-primary-dark"
+                      onClick={() => void reloadDestinations()}
+                    >
+                      Muat ulang
+                    </button>
+                  </div>
+                )}
                 {reviewFieldMessage('destination_slug')}
               </div>
 

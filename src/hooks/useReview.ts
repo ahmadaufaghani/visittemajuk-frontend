@@ -20,16 +20,12 @@ const emptyReviewsListMeta: ReviewListMeta = {
 interface UseReviewsOptions {
   params?: ReviewListParams;
   enabled?: boolean;
-  allPages?: boolean;
 }
-
-const allPagesPerPage = 50;
 
 export function useReviews(options: UseReviewsOptions = {}) {
   const {
     params,
     enabled = true,
-    allPages = false,
   } = options;
   const search = params?.search ?? '';
   const destination = params?.destination ?? undefined;
@@ -67,34 +63,7 @@ export function useReviews(options: UseReviewsOptions = {}) {
       };
       const fetchReviews =  getReviews;
 
-      let result = await fetchReviews({
-        ...requestParams,
-        page: allPages ? 1 : page,
-        perPage: allPages ? (perPage ?? allPagesPerPage) : perPage,
-      });
-
-      if (allPages) {
-        let currentPage = result.meta.pagination.current_page;
-        const lastPage = result.meta.pagination.last_page;
-        const combinedReviews = [...result.reviews];
-
-        while (currentPage < lastPage) {
-          currentPage += 1;
-          const nextResult = await fetchReviews({
-            ...requestParams,
-            page: currentPage,
-            perPage: result.meta.pagination.per_page,
-          });
-
-          combinedReviews.push(...nextResult.reviews);
-          result = nextResult;
-        }
-
-        result = {
-          reviews: combinedReviews,
-          meta: result.meta,
-        };
-      }
+      const result = await fetchReviews(requestParams);
 
       if (activeRequestId !== requestId.current) {
         return;
@@ -111,7 +80,7 @@ export function useReviews(options: UseReviewsOptions = {}) {
         setIsLoading(false);
       }
     }
-  }, [allPages, destination, rating, enabled, page, perPage, search]);
+  }, [destination, rating, enabled, page, perPage, search]);
 
   useEffect(() => {
     void reload();

@@ -22,16 +22,12 @@ interface UseArticlesOptions {
   admin?: boolean;
   token?: string | null;
   enabled?: boolean;
-  allPages?: boolean;
 }
-
-const allPagesPerPage = 50;
 
 export function useArticles(options: UseArticlesOptions = {}) {
   const {
     params,
     enabled = true,
-    allPages = false,
   } = options;
   const search = params?.search ?? '';
   const sort = params?.sort ?? '';
@@ -66,34 +62,7 @@ export function useArticles(options: UseArticlesOptions = {}) {
         perPage,
       };
       const fetchArticles = getArticles;
-      let result = await fetchArticles({
-        ...requestParams,
-        page: allPages ? 1 : page,
-        perPage: allPages ? (perPage ?? allPagesPerPage) : perPage,
-      });
-
-      if (allPages) {
-        let currentPage = result.meta.pagination.current_page;
-        const lastPage = result.meta.pagination.last_page;
-        const combinedCulinaries = [...result.articles];
-
-        while (currentPage < lastPage) {
-          currentPage += 1;
-          const nextResult = await fetchArticles({
-            ...requestParams,
-            page: currentPage,
-            perPage: result.meta.pagination.per_page,
-          });
-
-          combinedCulinaries.push(...nextResult.articles);
-          result = nextResult;
-        }
-
-        result = {
-          articles: combinedCulinaries,
-          meta: result.meta,
-        };
-      }
+      const result = await fetchArticles(requestParams);
 
       if (activeRequestId !== requestId.current) {
         return;
@@ -110,7 +79,7 @@ export function useArticles(options: UseArticlesOptions = {}) {
         setIsLoading(false);
       }
     }
-  }, [allPages, sort, enabled, page, perPage, search]);
+  }, [sort, enabled, page, perPage, search]);
 
   useEffect(() => {
     void reload();
