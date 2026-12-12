@@ -9,7 +9,7 @@ interface TestimonialProps {
   date: string;
   rating: number;
   text: string;
-  destination: Review['destination'];
+  destination?: Review['destination'];
 }
 
 const Testimonial: React.FC<TestimonialProps> = ({
