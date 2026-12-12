@@ -278,6 +278,7 @@ const Reviews: React.FC = () => {
                 name="search"
                 type="text"
                 placeholder="Cari ulasan..."
+                aria-label="Cari ulasan"
                 className="w-full px-4 py-2 pl-10 rounded-md border-2 border-gray-200 focus:border-primary focus:outline-none"
                 value={listQuery.searchDraft}
                 onChange={(e) => listQuery.setSearchDraft(e.target.value)}
@@ -285,11 +286,12 @@ const Reviews: React.FC = () => {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
             </div>
 
-            <div className="flex flex-col md:flex-row gap-4 items-center">
-              <div className="w-full md:w-1/3 flex items-center gap-2">
+            <div className="flex flex-col md:flex-row md:flex-wrap gap-4 items-center">
+              <div className="w-full md:w-auto md:flex-1 md:min-w-64 flex items-center gap-2">
                 <select
                   id="destination-filter"
                   name="destination"
+                  aria-label="Filter destinasi"
                   className="w-full px-4 py-2 rounded-md border-2 border-gray-200 focus:border-primary focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed"
                   value={filters.destination}
                   disabled={!isDestinationListReady}
@@ -313,17 +315,20 @@ const Reviews: React.FC = () => {
                 )}
               </div>
 
-              <div className="w-full md:w-1/3 flex items-center">
+              <div className="w-full md:w-auto md:shrink-0 flex items-center">
                 <span className="mr-4 text-gray-700">Rating:</span>
-                <div className="flex space-x-2">
+                <div className="flex gap-2">
                   {[5, 4, 3, 2, 1].map((rating) => (
                     <button
                       key={rating}
                       type="button"
+                      aria-label={`Filter rating ${rating} bintang`}
+                      aria-pressed={selectedRating === rating}
                       className={`w-8 h-8 flex items-center justify-center rounded-full ${
                         selectedRating === rating ? 'bg-primary text-white' : 'bg-gray-100 text-gray-500'
                       }`}
-                      onClick={() => listQuery.setFilter('rating', String(rating))}
+                      // A second click on the active rating clears the filter.
+                      onClick={() => listQuery.setFilter('rating', selectedRating === rating ? '' : String(rating))}
                     >
                       {rating}
                     </button>
@@ -332,7 +337,8 @@ const Reviews: React.FC = () => {
               </div>
 
               <button
-                className="w-full md:w-auto px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md transition-colors duration-200 mt-2 md:mt-0"
+                type="button"
+                className="w-full md:w-auto md:shrink-0 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md transition-colors duration-200 mt-2 md:mt-0"
                 onClick={listQuery.reset}
               >
                 Reset Filter
@@ -398,7 +404,7 @@ const Reviews: React.FC = () => {
             </p>
 
             {pagination.last_page > 1 && (
-              <div className="flex items-center gap-3">
+              <nav aria-label="Paginasi ulasan" className="flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
                   className="inline-flex h-10 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
@@ -408,7 +414,8 @@ const Reviews: React.FC = () => {
                   <ChevronLeft className="h-4 w-4" />
                   Sebelumnya
                 </button>
-                <span className="min-w-28 text-center text-sm text-gray-700">
+                {/* On narrow screens the page count takes its own row below the buttons. */}
+                <span className="order-last basis-full md:order-none md:basis-auto min-w-28 text-center text-sm text-gray-700">
                   Halaman {pagination.current_page} dari {pagination.last_page}
                 </span>
                 <button
@@ -420,7 +427,7 @@ const Reviews: React.FC = () => {
                   Berikutnya
                   <ChevronRight className="h-4 w-4" />
                 </button>
-              </div>
+              </nav>
             )}
           </div>
           )}
@@ -513,6 +520,8 @@ const Reviews: React.FC = () => {
                       key={rating}
                       id={`review-rating-${rating}`}
                       type="button"
+                      aria-label={`${rating} bintang`}
+                      aria-pressed={formRating === rating}
                       onClick={() => {
                         setFormRating(rating);
                         clearFieldError('rating');
