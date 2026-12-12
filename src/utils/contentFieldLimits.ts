@@ -1,6 +1,7 @@
 // Field limits shared with the backend's FormRequests, which follow the column sizes:
 // VARCHAR(255) by default, `photo_spots.full_description` VARCHAR(896),
-// `additionalinformations.description` VARCHAR(512), and unsigned INT prices. The forms
+// `additionalinformations.description` VARCHAR(512), unsigned INT prices (room type prices
+// use the same range), and a signed INT room type capacity. The forms
 // check the payload they are about to send, so an over-limit value (including one loaded
 // from an older record) gets a field message before any request and is never cut.
 
@@ -8,6 +9,7 @@ export const SHORT_TEXT_MAX_LENGTH = 255;
 export const PHOTO_SPOT_FULL_DESCRIPTION_MAX_LENGTH = 896;
 export const ADDITIONAL_INFORMATION_DESCRIPTION_MAX_LENGTH = 512;
 export const PRICE_MAX = 4294967295;
+export const CAPACITY_MAX = 2147483647;
 
 export const ADDITIONAL_INFORMATION_TYPES: readonly string[] = ['paragraph', 'list'];
 export const TRANSPORTATION_DIFFICULTIES: readonly string[] = ['Mudah', 'Sedang', 'Sulit'];
@@ -108,20 +110,31 @@ export function additionalInformationFieldErrors(payload: {
   });
 }
 
-const PRICE_PATTERN = /^(0|[1-9][0-9]*)$/;
-const PRICE_MAX_LABEL = '4.294.967.295';
+const WHOLE_NUMBER_PATTERN = /^(0|[1-9][0-9]*)$/;
 
-/** The price as a number, or an error message. Empty stays empty: it is not zero. */
-function parsePrice(label: string, value: string): number | string {
+/** 4294967295 as 4.294.967.295. */
+function groupDigits(value: number): string {
+  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/**
+ * The whole number in an input, or an error message. Empty stays empty: it is not zero.
+ * Like the API's `integer` rule, it refuses a sign, a decimal point, `e` notation and a leading zero.
+ */
+function parseWholeNumber(label: string, value: string, min: number, max: number): number | string {
   const trimmed = value.trim();
   if (trimmed === '') return `${label} wajib diisi.`;
-  if (!PRICE_PATTERN.test(trimmed)) {
-    return `${label} harus berupa bilangan bulat 0 atau lebih, tanpa titik, koma, atau tanda.`;
-  }
 
-  const price = Number(trimmed);
-  if (price > PRICE_MAX) return `${label} tidak boleh lebih dari ${PRICE_MAX_LABEL}.`;
-  return price;
+  const number = WHOLE_NUMBER_PATTERN.test(trimmed) ? Number(trimmed) : NaN;
+  if (!(number >= min)) {
+    return `${label} harus berupa bilangan bulat ${min} atau lebih, tanpa titik, koma, atau tanda.`;
+  }
+  if (number > max) return `${label} tidak boleh lebih dari ${groupDigits(max)}.`;
+  return number;
+}
+
+function parsePrice(label: string, value: string): number | string {
+  return parseWholeNumber(label, value, 0, PRICE_MAX);
 }
 
 /** Prices are the strings typed in the number inputs, so an empty input is not read as 0. */
@@ -154,4 +167,129 @@ export function transportationFieldErrors(values: { title: string; difficulty: s
       ? undefined
       : 'Tingkat kesulitan harus Mudah, Sedang, atau Sulit.',
   });
+}
+
+export interface RoomTypeFormValues {
+  name: string;
+  description: string;
+  capacity: string;
+  price: string;
+}
+
+export interface AccommodationFormValues {
+  title: string;
+  category: string;
+  contacs: string;
+  location: string;
+  description: string;
+  fullDescription: string;
+  /** A new file is picked, or the record already has an image. */
+  hasImage: boolean;
+  minPrice: string;
+  maxPrice: string;
+  siteUrl: string;
+  roomTypes: readonly RoomTypeFormValues[];
+}
+
+function requiredError(label: string, value: string): string | undefined {
+  return value.trim() === '' ? `${label} wajib diisi.` : undefined;
+}
+
+function isAbsoluteUrl(value: string): boolean {
+  try {
+    new URL(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function errorOf(parsed: number | string): string | undefined {
+  return typeof parsed === 'string' ? parsed : undefined;
+}
+
+/**
+ * Every check the accommodation form runs before it sends a request, in place of the browser's
+ * own validation. Room type messages are keyed by row, like the API: `roomTypes.0.price`.
+ * The location map is checked by `locationMapEmbedError`.
+ */
+export function accommodationFormErrors(values: AccommodationFormValues): FieldErrors {
+  const siteUrl = values.siteUrl.trim();
+  const errors = collect({
+    title: requiredError('Nama akomodasi', values.title),
+    category: values.category.trim() === '' ? 'Kategori wajib dipilih.' : undefined,
+    contacs: requiredError('Nomor kontak', values.contacs),
+    location: requiredError('Alamat', values.location),
+    image: values.hasImage ? undefined : 'Gambar utama wajib diunggah.',
+    description: requiredError('Deskripsi singkat', values.description),
+    fullDescription: requiredError('Deskripsi lengkap', values.fullDescription),
+  });
+  const limitErrors = accommodationFieldErrors(values);
+  if (limitErrors.siteUrl === undefined && siteUrl !== '' && !isAbsoluteUrl(siteUrl)) {
+    limitErrors.siteUrl = 'URL website harus berupa URL yang valid.';
+  }
+
+  const roomErrors = values.roomTypes.map((room, index) =>
+    collect({
+      [`roomTypes.${index}.name`]:
+        requiredError('Nama tipe kamar', room.name) ??
+        lengthError('Nama tipe kamar', room.name, SHORT_TEXT_MAX_LENGTH, 'multipart'),
+      [`roomTypes.${index}.price`]: errorOf(parsePrice('Harga tipe kamar', room.price)),
+      [`roomTypes.${index}.capacity`]: errorOf(
+        parseWholeNumber('Kapasitas tipe kamar', room.capacity, 1, CAPACITY_MAX)
+      ),
+      [`roomTypes.${index}.description`]: requiredError('Deskripsi tipe kamar', room.description),
+    })
+  );
+
+  return Object.assign(errors, limitErrors, ...roomErrors);
+}
+
+/** The accommodation form's fields in page order, for `focusFirstInvalid`. */
+export function accommodationFieldOrder(roomTypeCount: number): string[] {
+  const roomFields = Array.from({ length: roomTypeCount }, (_, index) =>
+    ['name', 'price', 'capacity', 'description'].map((field) => `roomTypes.${index}.${field}`)
+  );
+
+  return [
+    'title',
+    'category',
+    'minPrice',
+    'maxPrice',
+    'contacs',
+    'siteUrl',
+    'location',
+    'location_map',
+    'image',
+    'description',
+    'fullDescription',
+    ...roomFields.flat(),
+  ];
+}
+
+/**
+ * The room type price as the form shows and sends it. The API sends `"650000.00"`, but only
+ * whole numbers are accepted back, so zero cents are dropped. Other cents stay, and the form
+ * check asks the admin to fix them.
+ */
+export function roomTypePriceFromApi(price: string): string {
+  return price.replace(/^(\d+)\.00$/, '$1');
+}
+
+/**
+ * The messages left after row `removedIndex` of a list is removed: that row's messages go, and
+ * the rows below it move up one, so each message stays with its row.
+ */
+export function shiftRowErrors(errors: FieldErrors, list: string, removedIndex: number): FieldErrors {
+  const rowKey = new RegExp(`^${list}\\.(\\d+)\\.(.+)$`);
+  const shifted: FieldErrors = {};
+
+  for (const [field, message] of Object.entries(errors)) {
+    const match = rowKey.exec(field);
+    const row = match ? Number(match[1]) : -1;
+    if (!match || row < removedIndex) shifted[field] = message;
+    else if (row > removedIndex) shifted[`${list}.${row - 1}.${match[2]}`] = message;
+  }
+
+  return shifted;
 }

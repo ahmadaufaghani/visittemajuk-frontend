@@ -20,9 +20,14 @@ import { GOOGLE_MAPS_EMBED_EXAMPLE, locationMapEmbedError } from '../../../utils
 import { galleryUploadErrorMessage, saveRecordWithGallery } from '../../../utils/gallerySlots';
 import { useGallerySlots } from '../../../hooks/useGallerySlots';
 import {
+  CAPACITY_MAX,
   PRICE_MAX,
   SHORT_TEXT_MAX_LENGTH,
-  accommodationFieldErrors,
+  accommodationFieldOrder,
+  accommodationFormErrors,
+  roomTypePriceFromApi,
+  shiftRowErrors,
+  type FieldErrors,
 } from '../../../utils/contentFieldLimits';
 import { focusFirstInvalid, useFieldErrors } from '../../../hooks/useFieldErrors';
 
@@ -31,8 +36,8 @@ const CATEGORY_OPTIONS = ['resort', 'wisma', 'bungalow', 'homestay', 'villa'];
 const emptyRoomType: RoomTypePayload = {
   name: '',
   description: '',
-  capacity: 1,
-  price: 0,
+  capacity: '1',
+  price: '',
 };
 
 const AccommodationForm: React.FC = () => {
@@ -100,8 +105,8 @@ const AccommodationForm: React.FC = () => {
             ? res.roomTypes.map((rt) => ({
                 name: rt.name,
                 description: rt.description,
-                capacity: rt.capacity,
-                price: rt.price,
+                capacity: String(rt.capacity),
+                price: roomTypePriceFromApi(rt.price),
               }))
             : [{ ...emptyRoomType }]
         );
@@ -118,6 +123,11 @@ const AccommodationForm: React.FC = () => {
       showAccommodation(id);
     }
   }, [isEdit, id]);
+
+  // A picked file answers the "image required" message. The file input's own handler is left as is.
+  useEffect(() => {
+    if (image) clearFieldError('image');
+  }, [image, clearFieldError]);
 
   useEffect(() => {
     return () => {
@@ -150,8 +160,8 @@ const AccommodationForm: React.FC = () => {
     roomTypes.forEach((rt, i) => {
       formBody.append(`roomTypes[${i}][name]`, rt.name.trim());
       formBody.append(`roomTypes[${i}][description]`, rt.description.trim());
-      formBody.append(`roomTypes[${i}][capacity]`, String(rt.capacity));
-      formBody.append(`roomTypes[${i}][price]`, String(rt.price));
+      formBody.append(`roomTypes[${i}][capacity]`, rt.capacity.trim());
+      formBody.append(`roomTypes[${i}][price]`, rt.price.trim());
     });
 
     return formBody;
@@ -165,19 +175,25 @@ const AccommodationForm: React.FC = () => {
       return;
     }
 
-    const valueErrors = accommodationFieldErrors({ minPrice, maxPrice, siteUrl });
+    // The form has noValidate, so these checks stand in for the browser's own.
+    const valueErrors = accommodationFormErrors({
+      title,
+      category,
+      contacs,
+      location,
+      description,
+      fullDescription,
+      hasImage: !!image,
+      minPrice,
+      maxPrice,
+      siteUrl,
+      roomTypes,
+    });
     const mapError = locationMapEmbedError(locationMap);
     setFieldErrors(valueErrors);
     setLocationMapError(mapError);
-    // Fields in page order, so the first invalid one gets the focus.
-    if (
-      focusFirstInvalid([
-        valueErrors.minPrice && 'minPrice',
-        valueErrors.maxPrice && 'maxPrice',
-        valueErrors.siteUrl && 'siteUrl',
-        mapError && 'location_map',
-      ])
-    ) {
+    const invalid: FieldErrors = { ...valueErrors, location_map: mapError ?? undefined };
+    if (focusFirstInvalid(accommodationFieldOrder(roomTypes.length).filter((field) => invalid[field]))) {
       return;
     }
 
@@ -248,14 +264,15 @@ const AccommodationForm: React.FC = () => {
 
   // Room type helpers
   const addRoom = () => setRoomTypes((prev) => [...prev, { ...emptyRoomType }]);
-  const removeRoom = (index: number) =>
+  const removeRoom = (index: number) => {
     setRoomTypes(roomTypes.filter((_, i) => i !== index));
-  const handleRoomChange = (
-    index: number,
-    field: keyof RoomTypePayload,
-    value: string | number
-  ) =>
+    // Messages are keyed by row, so the rows below move up with their messages.
+    setFieldErrors((prev) => shiftRowErrors(prev, 'roomTypes', index));
+  };
+  const handleRoomChange = (index: number, field: keyof RoomTypePayload, value: string) => {
+    clearFieldError(`roomTypes.${index}.${field}`);
     setRoomTypes(roomTypes.map((room, i) => (i === index ? { ...room, [field]: value } : room)));
+  };
 
   const categoryOptions = [...new Set([...CATEGORY_OPTIONS, ...categories])];
   if (category && !categoryOptions.includes(category)) {
@@ -282,36 +299,41 @@ const AccommodationForm: React.FC = () => {
           </div>
 
           {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} noValidate className="space-y-6">
             {/* Basic Info */}
             <div className="bg-white rounded-lg shadow-sm p-6">
               <h2 className="text-lg font-semibold text-gray-800 mb-4">Informasi Dasar</h2>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="title" className="block text-sm font-medium text-gray-700 mb-2">
                     Nama Akomodasi *
                   </label>
                   <input
+                    {...fieldProps('title')}
                     type="text"
-                    name="title"
                     value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+                    onChange={(e) => {
+                      clearFieldError('title');
+                      setTitle(e.target.value);
+                    }}
                     required
                     placeholder="cth: Resort Bintang Laut"
                   />
+                  {fieldMessage('title')}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="category" className="block text-sm font-medium text-gray-700 mb-2">
                     Kategori *
                   </label>
                   <select
-                    name="category"
+                    {...fieldProps('category')}
                     value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+                    onChange={(e) => {
+                      clearFieldError('category');
+                      setCategory(e.target.value);
+                    }}
                     required
                   >
                     <option value="">Pilih Kategori</option>
@@ -321,6 +343,7 @@ const AccommodationForm: React.FC = () => {
                       </option>
                     ))}
                   </select>
+                  {fieldMessage('category')}
                 </div>
 
                 <div>
@@ -367,18 +390,21 @@ const AccommodationForm: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="contacs" className="block text-sm font-medium text-gray-700 mb-2">
                     Nomor Kontak *
                   </label>
                   <input
+                    {...fieldProps('contacs')}
                     type="text"
-                    name="contacs"
                     value={contacs}
-                    onChange={(e) => setContacs(e.target.value)}
+                    onChange={(e) => {
+                      clearFieldError('contacs');
+                      setContacs(e.target.value);
+                    }}
                     placeholder="cth: +62 8123 4567 890"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
                     required
                   />
+                  {fieldMessage('contacs')}
                 </div>
 
                 <div>
@@ -401,18 +427,21 @@ const AccommodationForm: React.FC = () => {
               </div>
 
               <div className="mt-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="location" className="block text-sm font-medium text-gray-700 mb-2">
                   Alamat *
                 </label>
                 <textarea
-                  name="location"
+                  {...fieldProps('location')}
                   value={location}
-                  onChange={(e) => setLocation(e.target.value)}
+                  onChange={(e) => {
+                    clearFieldError('location');
+                    setLocation(e.target.value);
+                  }}
                   rows={2}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
                   required
                   placeholder="cth: Jl. Utama Temajuk No. 25, Desa Temajuk, Kecamatan Paloh, Kabupaten Sambas"
                 />
+                {fieldMessage('location')}
               </div>
 
               <div className="mt-6">
@@ -442,7 +471,7 @@ const AccommodationForm: React.FC = () => {
               </div>
 
               <div className="mt-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="image" className="block text-sm font-medium text-gray-700 mb-2">
                   Gambar Utama *
                 </label>
                 {(preview || (isEdit && image)) ? (
@@ -453,8 +482,8 @@ const AccommodationForm: React.FC = () => {
                   />
                 ) : null}
                 <input
+                  {...fieldProps('image')}
                   type="file"
-                  name="image"
                   accept="image/jpeg,image/webp"
                   onChange={(e) => {
                     const target = e.target as HTMLInputElement & { files: FileList };
@@ -462,42 +491,48 @@ const AccommodationForm: React.FC = () => {
                     const objectUrl = URL.createObjectURL(target.files[0]);
                     setPreview(objectUrl);
                   }}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
                   required={!image}
                 />
+                {fieldMessage('image')}
                 <div>
                   <span className="text-xs text-red-700">*ext: .jpg, .jpeg, .webp; max: 1 MB</span>
                 </div>
               </div>
 
               <div className="mt-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-2">
                   Deskripsi Singkat *
                 </label>
                 <textarea
-                  name="description"
+                  {...fieldProps('description')}
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
+                  onChange={(e) => {
+                    clearFieldError('description');
+                    setDescription(e.target.value);
+                  }}
                   rows={3}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
                   required
                   placeholder="Masukkan deskripsi singkat dari akomodasi"
                 />
+                {fieldMessage('description')}
               </div>
 
               <div className="mt-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="fullDescription" className="block text-sm font-medium text-gray-700 mb-2">
                   Deskripsi Lengkap *
                 </label>
                 <textarea
-                  name="fullDescription"
+                  {...fieldProps('fullDescription')}
                   value={fullDescription}
-                  onChange={(e) => setFullDescription(e.target.value)}
+                  onChange={(e) => {
+                    clearFieldError('fullDescription');
+                    setFullDescription(e.target.value);
+                  }}
                   rows={5}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
                   required
                   placeholder="Masukkan deskripsi lengkap dari akomodasi"
                 />
+                {fieldMessage('fullDescription')}
               </div>
             </div>
 
@@ -571,65 +606,83 @@ const AccommodationForm: React.FC = () => {
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                        <label
+                          htmlFor={`roomTypes.${index}.name`}
+                          className="block text-sm font-medium text-gray-700 mb-1"
+                        >
                           Nama Tipe Kamar *
                         </label>
                         <input
+                          {...fieldProps(`roomTypes.${index}.name`)}
                           type="text"
                           value={room.name}
                           onChange={(e) => handleRoomChange(index, 'name', e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+                          maxLength={SHORT_TEXT_MAX_LENGTH}
                           placeholder="Kamar Standard"
                           required
                         />
+                        {fieldMessage(`roomTypes.${index}.name`)}
                       </div>
 
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                        <label
+                          htmlFor={`roomTypes.${index}.price`}
+                          className="block text-sm font-medium text-gray-700 mb-1"
+                        >
                           Harga per Malam (Rp) *
                         </label>
                         <input
+                          {...fieldProps(`roomTypes.${index}.price`)}
                           type="number"
                           min="0"
-                          step="1000"
+                          max={PRICE_MAX}
+                          step="1"
                           value={room.price}
-                          onChange={(e) => handleRoomChange(index, 'price', Number(e.target.value))}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+                          onChange={(e) => handleRoomChange(index, 'price', e.target.value)}
                           placeholder="250000"
                           required
                         />
+                        {fieldMessage(`roomTypes.${index}.price`)}
                       </div>
 
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                        <label
+                          htmlFor={`roomTypes.${index}.capacity`}
+                          className="block text-sm font-medium text-gray-700 mb-1"
+                        >
                           Kapasitas (orang) *
                         </label>
                         <input
+                          {...fieldProps(`roomTypes.${index}.capacity`)}
                           type="number"
                           min="1"
+                          max={CAPACITY_MAX}
+                          step="1"
                           value={room.capacity}
-                          onChange={(e) =>
-                            handleRoomChange(index, 'capacity', Number(e.target.value))
-                          }
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+                          onChange={(e) => handleRoomChange(index, 'capacity', e.target.value)}
                           placeholder="2"
                           required
                         />
+                        {fieldMessage(`roomTypes.${index}.capacity`)}
                       </div>
                     </div>
 
                     <div className="mt-4">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label
+                        htmlFor={`roomTypes.${index}.description`}
+                        className="block text-sm font-medium text-gray-700 mb-1"
+                      >
                         Deskripsi Kamar *
                       </label>
                       <textarea
+                        {...fieldProps(`roomTypes.${index}.description`)}
                         value={room.description}
                         onChange={(e) => handleRoomChange(index, 'description', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
                         placeholder="Deskripsi fasilitas dan kenyamanan kamar"
                         rows={2}
                         required
                       />
+                      {fieldMessage(`roomTypes.${index}.description`)}
                     </div>
                   </div>
                 ))}

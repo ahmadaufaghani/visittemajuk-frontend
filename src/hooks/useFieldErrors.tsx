@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { FieldErrors } from '../utils/contentFieldLimits';
 
 /**
@@ -8,13 +8,17 @@ import type { FieldErrors } from '../utils/contentFieldLimits';
 export function useFieldErrors() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
-  const clearFieldError = (field: string) =>
-    setFieldErrors((prev) => {
-      if (!(field in prev)) return prev;
-      const next = { ...prev };
-      delete next[field];
-      return next;
-    });
+  // Stable, so an effect can clear a message when a value changes.
+  const clearFieldError = useCallback(
+    (field: string) =>
+      setFieldErrors((prev) => {
+        if (!(field in prev)) return prev;
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      }),
+    []
+  );
 
   const fieldProps = (field: string) => ({
     id: field,

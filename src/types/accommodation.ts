@@ -3,7 +3,8 @@ export interface RoomType {
   name: string;
   description: string;
   capacity: number;
-  price: number;
+  /** A decimal string such as `"650000.00"`. */
+  price: string;
 }
 
 export interface AccommodationGallery {
@@ -30,11 +31,12 @@ export interface Accommodation {
   roomTypes: RoomType[];
 }
 
+/** A room type as the form holds it: the raw input text, so an empty input stays empty. */
 export interface RoomTypePayload {
   name: string;
   description: string;
-  capacity: number;
-  price: number;
+  capacity: string;
+  price: string;
 }
 
 export interface AccommodationPayload {

@@ -2,11 +2,15 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   accommodationFieldErrors,
+  accommodationFieldOrder,
+  accommodationFormErrors,
   additionalInformationDescription,
   additionalInformationFieldErrors,
   fieldErrorLists,
   isUnsupportedChoice,
   photoSpotFieldErrors,
+  roomTypePriceFromApi,
+  shiftRowErrors,
   transportationFieldErrors,
 } from '../../src/utils/contentFieldLimits.ts';
 
@@ -210,5 +214,191 @@ describe('isUnsupportedChoice', () => {
 describe('fieldErrorLists', () => {
   it('wraps each message in a list, like API validation errors', () => {
     assert.deepEqual(fieldErrorLists({ title: 'Terlalu panjang.' }), { title: ['Terlalu panjang.'] });
+  });
+});
+
+const validRoomType = { name: 'Standard', description: 'Kamar standar', capacity: '2', price: '100000' };
+
+const validForm = {
+  title: 'Resort Batas',
+  category: 'resort',
+  contacs: '08123456789',
+  location: 'Desa Temajuk',
+  description: 'Resort tepi pantai.',
+  fullDescription: 'Resort tepi pantai di Temajuk.',
+  hasImage: true,
+  minPrice: '100000',
+  maxPrice: '250000',
+  siteUrl: '',
+  roomTypes: [validRoomType],
+};
+
+const roomErrors = (roomType: Partial<typeof validRoomType>) =>
+  accommodationFormErrors({ ...validForm, roomTypes: [{ ...validRoomType, ...roomType }] });
+
+describe('accommodationFormErrors', () => {
+  it('accepts a complete form', () => {
+    assert.deepEqual(accommodationFormErrors(validForm), {});
+  });
+
+  it('asks for every required field left empty or blank', () => {
+    const errors = accommodationFormErrors({
+      ...validForm,
+      title: '',
+      category: '',
+      contacs: '  ',
+      location: '',
+      description: '\n',
+      fullDescription: '',
+      hasImage: false,
+      minPrice: '',
+      maxPrice: '',
+    });
+
+    assert.deepEqual(Object.keys(errors).sort(), [
+      'category',
+      'contacs',
+      'description',
+      'fullDescription',
+      'image',
+      'location',
+      'maxPrice',
+      'minPrice',
+      'title',
+    ]);
+    for (const message of Object.values(errors)) assert.match(message ?? '', /wajib/);
+  });
+
+  it('keeps the price checks of accommodationFieldErrors', () => {
+    assert.deepEqual(
+      accommodationFormErrors({ ...validForm, minPrice: '-1', maxPrice: '1e3' }),
+      accommodationFieldErrors({ minPrice: '-1', maxPrice: '1e3', siteUrl: '' })
+    );
+  });
+
+  it('rejects a site URL that does not parse as an absolute URL', () => {
+    for (const siteUrl of ['bukan url', 'example.com', '/halaman']) {
+      assert.equal(
+        accommodationFormErrors({ ...validForm, siteUrl }).siteUrl,
+        'URL website harus berupa URL yang valid.',
+        siteUrl
+      );
+    }
+    assert.deepEqual(accommodationFormErrors({ ...validForm, siteUrl: ' https://example.com ' }), {});
+  });
+
+  it('reports the length of an over-long site URL before its format', () => {
+    assert.match(
+      accommodationFormErrors({ ...validForm, siteUrl: 'a'.repeat(256) }).siteUrl ?? '',
+      /255 karakter/
+    );
+  });
+
+  it('accepts the room type prices the API accepts', () => {
+    for (const price of ['0', '250500', '4294967295', ' 650000 ']) {
+      assert.deepEqual(roomErrors({ price }), {}, price);
+    }
+  });
+
+  it('rejects the room type prices the API rejects', () => {
+    for (const price of ['', '  ', '4294967296', '-1', '0.5', '1e3', '05', '650000.00']) {
+      assert.deepEqual(Object.keys(roomErrors({ price })), ['roomTypes.0.price'], price);
+    }
+    assert.match(roomErrors({ price: '' })['roomTypes.0.price'] ?? '', /wajib/);
+    assert.match(roomErrors({ price: '4294967296' })['roomTypes.0.price'] ?? '', /4\.294\.967\.295/);
+  });
+
+  it('accepts the capacities the API accepts', () => {
+    for (const capacity of ['1', '2147483647']) {
+      assert.deepEqual(roomErrors({ capacity }), {}, capacity);
+    }
+  });
+
+  it('rejects the capacities the API rejects', () => {
+    for (const capacity of ['', '0', '2147483648', '1.5']) {
+      assert.deepEqual(Object.keys(roomErrors({ capacity })), ['roomTypes.0.capacity'], capacity);
+    }
+    assert.match(roomErrors({ capacity: '' })['roomTypes.0.capacity'] ?? '', /wajib/);
+    assert.match(roomErrors({ capacity: '2147483648' })['roomTypes.0.capacity'] ?? '', /2\.147\.483\.647/);
+  });
+
+  it('asks for a room type name of at most 255 characters', () => {
+    assert.match(roomErrors({ name: ' ' })['roomTypes.0.name'] ?? '', /wajib/);
+    assert.deepEqual(roomErrors({ name: text(255) }), {});
+    assert.match(roomErrors({ name: text(256) })['roomTypes.0.name'] ?? '', /255 karakter/);
+  });
+
+  it('asks for a room type description', () => {
+    assert.deepEqual(Object.keys(roomErrors({ description: '' })), ['roomTypes.0.description']);
+  });
+
+  it('keys each room type message by its row', () => {
+    const errors = accommodationFormErrors({
+      ...validForm,
+      roomTypes: [validRoomType, { ...validRoomType, price: '' }, { ...validRoomType, capacity: '0' }],
+    });
+
+    assert.deepEqual(Object.keys(errors).sort(), ['roomTypes.1.price', 'roomTypes.2.capacity']);
+  });
+});
+
+describe('accommodationFieldOrder', () => {
+  it('lists the fields in page order, with each room type row in turn', () => {
+    assert.deepEqual(accommodationFieldOrder(2), [
+      'title',
+      'category',
+      'minPrice',
+      'maxPrice',
+      'contacs',
+      'siteUrl',
+      'location',
+      'location_map',
+      'image',
+      'description',
+      'fullDescription',
+      'roomTypes.0.name',
+      'roomTypes.0.price',
+      'roomTypes.0.capacity',
+      'roomTypes.0.description',
+      'roomTypes.1.name',
+      'roomTypes.1.price',
+      'roomTypes.1.capacity',
+      'roomTypes.1.description',
+    ]);
+  });
+});
+
+describe('roomTypePriceFromApi', () => {
+  it('drops zero cents from the price the API sends', () => {
+    assert.equal(roomTypePriceFromApi('650000.00'), '650000');
+    assert.equal(roomTypePriceFromApi('0.00'), '0');
+  });
+
+  it('keeps a price with cents as it is, so the form check flags it', () => {
+    assert.equal(roomTypePriceFromApi('650000.50'), '650000.50');
+    assert.match(roomErrors({ price: roomTypePriceFromApi('650000.50') })['roomTypes.0.price'] ?? '', /bilangan bulat/);
+  });
+});
+
+describe('shiftRowErrors', () => {
+  const errors = {
+    title: 'Judul wajib diisi.',
+    'roomTypes.0.price': 'a',
+    'roomTypes.1.name': 'b',
+    'roomTypes.2.capacity': 'c',
+    'roomTypes.12.price': 'd',
+  };
+
+  it('drops the removed row and moves later rows up by one', () => {
+    assert.deepEqual(shiftRowErrors(errors, 'roomTypes', 1), {
+      title: 'Judul wajib diisi.',
+      'roomTypes.0.price': 'a',
+      'roomTypes.1.capacity': 'c',
+      'roomTypes.11.price': 'd',
+    });
+  });
+
+  it('leaves the rows above the removed one in place', () => {
+    assert.deepEqual(shiftRowErrors({ 'roomTypes.0.price': 'a' }, 'roomTypes', 3), { 'roomTypes.0.price': 'a' });
   });
 });
