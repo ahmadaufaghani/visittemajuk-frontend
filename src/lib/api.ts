@@ -1,3 +1,4 @@
+import { buildApiHeaders } from './apiHeaders';
 import { parseApiResponse, type ApiEnvelope } from './apiResponse';
 import { apiBase } from './apiUrls';
 
@@ -27,21 +28,9 @@ export async function apiRequest<T, M = unknown>(
   path: string,
   options: ApiRequestOptions = {}
 ): Promise<ApiEnvelope<T, M>> {
-  const headers: Record<string, string> = {};
+  const headers = buildApiHeaders(options.body, options.token);
 
   const isFormData = options.body instanceof FormData;
-
-  if(!isFormData) {
-    headers['Accept'] = 'application/json';
-    
-    if (options.body !== undefined) {
-      headers['Content-Type'] = 'application/json';
-    }
-  }
-  
-  if (options.token) {
-    headers.Authorization = `Bearer ${options.token}`;
-  }
 
   const response = await fetch(`${apiBase}${path}`, {
     method: options.method ?? 'GET',
