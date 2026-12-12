@@ -1,6 +1,6 @@
 // Field limits shared with the backend's FormRequests, which follow the column sizes:
 // VARCHAR(255) by default, `photo_spots.full_description` VARCHAR(896),
-// `additionalinformations.description` VARCHAR(512), unsigned INT prices (room type prices
+// `additionalinformations.description` VARCHAR(512), `reviews.text` VARCHAR(512), unsigned INT prices (room type prices
 // use the same range), and a signed INT room type capacity. The forms
 // check the payload they are about to send, so an over-limit value (including one loaded
 // from an older record) gets a field message before any request and is never cut.
@@ -10,6 +10,8 @@ import type { RoomTypePayload } from '../types/accommodation';
 export const SHORT_TEXT_MAX_LENGTH = 255;
 export const PHOTO_SPOT_FULL_DESCRIPTION_MAX_LENGTH = 896;
 export const ADDITIONAL_INFORMATION_DESCRIPTION_MAX_LENGTH = 512;
+export const REVIEW_NAME_MAX_LENGTH = SHORT_TEXT_MAX_LENGTH;
+export const REVIEW_TEXT_MAX_LENGTH = 512;
 export const PRICE_MAX = 4294967295;
 export const CAPACITY_MAX = 2147483647;
 
@@ -287,4 +289,65 @@ export function shiftRowErrors(errors: FieldErrors, list: string, removedIndex: 
   }
 
   return shifted;
+}
+
+export interface ReviewFormValues {
+  name: string;
+  destination_slug: string;
+  rating: number | undefined;
+  text: string;
+}
+
+/** The review form's fields in page order. The keys are the API's, so 422 messages land on them too. */
+export const REVIEW_FIELD_ORDER = ['name', 'destination_slug', 'rating', 'text'] as const;
+
+export type ReviewField = (typeof REVIEW_FIELD_ORDER)[number];
+
+/** Every check the public review form runs before it sends the JSON body. */
+export function reviewFieldErrors(values: ReviewFormValues): FieldErrors {
+  const { rating } = values;
+
+  return collect({
+    name:
+      requiredError('Nama', values.name) ??
+      lengthError('Nama', values.name, REVIEW_NAME_MAX_LENGTH, 'json'),
+    destination_slug: values.destination_slug === '' ? 'Pilih destinasi.' : undefined,
+    rating:
+      rating !== undefined && Number.isInteger(rating) && rating >= 1 && rating <= 5
+        ? undefined
+        : 'Pilih rating.',
+    text:
+      requiredError('Ulasan', values.text) ??
+      lengthError('Ulasan', values.text, REVIEW_TEXT_MAX_LENGTH, 'json'),
+  });
+}
+
+function nonBlankMessages(value: unknown): string[] {
+  return (Array.isArray(value) ? value : [value]).filter(
+    (message): message is string => typeof message === 'string' && message.trim() !== ''
+  );
+}
+
+/**
+ * A 422 body's `errors` split for the review form: the first message of each form field, and
+ * every message of any other key, in body order.
+ */
+export function reviewValidationErrors(errors: unknown): {
+  fieldErrors: FieldErrors;
+  otherMessages: string[];
+} {
+  const fieldErrors: FieldErrors = {};
+  const otherMessages: string[] = [];
+  if (typeof errors !== 'object' || errors === null || Array.isArray(errors)) {
+    return { fieldErrors, otherMessages };
+  }
+
+  const fields: readonly string[] = REVIEW_FIELD_ORDER;
+  for (const [key, value] of Object.entries(errors)) {
+    const messages = nonBlankMessages(value);
+    if (!fields.includes(key)) otherMessages.push(...messages);
+    else if (messages.length > 0) fieldErrors[key] = messages[0];
+  }
+
+  return { fieldErrors, otherMessages };
 }

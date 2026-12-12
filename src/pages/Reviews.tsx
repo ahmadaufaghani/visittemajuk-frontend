@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Hero from '../components/Hero';
 import SectionTitle from '../components/SectionTitle';
 import Testimonial from '../components/Testimonial';
@@ -13,10 +13,39 @@ import { useApiErrorHandler } from '../hooks/useApiErrorHandler';
 import { useListQueryCorrection, useListQueryParams } from '../hooks/useListQueryParams';
 import dateFormatter from '../utils/dateFormatter';
 import toast from 'react-hot-toast';
+import { ApiError } from '../lib/api';
+import { parseRetryAfter } from '../utils/retryAfter';
+import {
+  REVIEW_FIELD_ORDER,
+  REVIEW_NAME_MAX_LENGTH,
+  REVIEW_TEXT_MAX_LENGTH,
+  reviewFieldErrors,
+  reviewValidationErrors,
+  type FieldErrors,
+  type ReviewField,
+} from '../utils/contentFieldLimits';
 
 const ALL_DESTINATIONS = '';
 
 const LIST_FILTERS = { destination: 'option', rating: 'rating' } as const;
+
+/** The element that takes the focus for each form field; Rating focuses its first star. */
+const REVIEW_FIELD_ELEMENT_IDS: Record<ReviewField, string> = {
+  name: 'name',
+  destination_slug: 'destination',
+  rating: 'review-rating-1',
+  text: 'review',
+};
+
+const reviewErrorId = (field: ReviewField) => `review-${field}-error`;
+
+/** Focuses the first field, in page order, that has a message. Returns whether one did. */
+function focusFirstReviewError(errors: FieldErrors): boolean {
+  const first = REVIEW_FIELD_ORDER.find((field) => errors[field]);
+  if (!first) return false;
+  document.getElementById(REVIEW_FIELD_ELEMENT_IDS[first])?.focus();
+  return true;
+}
 
 const Reviews: React.FC = () => {
 
@@ -28,6 +57,13 @@ const Reviews: React.FC = () => {
   const [formRating, setFormRating] = useState<number | undefined>(undefined);
   const [formReviews, setFormReviews] = useState<string>('');
   const [isLoadingReview, setIsLoadingReview] = useState<boolean>(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  // Absolute end of the 429 countdown, so delayed timers never fall behind real time.
+  const [retryDeadline, setRetryDeadline] = useState<number | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  // Read at the start of a submit, before React renders the disabled button.
+  const isSubmittingRef = useRef(false);
+  const retryDeadlineRef = useRef<number | null>(null);
   const handleApiError = useApiErrorHandler();
 
   const { reload,reviews, meta, isLoading: isLoadingList, error } = useReviews({
@@ -41,6 +77,33 @@ const Reviews: React.FC = () => {
   });
   
   const pagination = meta.pagination;
+
+  // The page and loader when a submit finishes, which may differ from the ones it started with.
+  const latestList = useRef({ page, reload });
+  useEffect(() => {
+    latestList.current = { page, reload };
+  }, [page, reload]);
+
+  useEffect(() => {
+    if (retryDeadline === null) {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      const remaining = Math.ceil((retryDeadline - Date.now()) / 1000);
+      if (remaining > 0) {
+        setSecondsLeft(remaining);
+        return;
+      }
+
+      window.clearInterval(intervalId);
+      retryDeadlineRef.current = null;
+      setRetryDeadline(null);
+      setSecondsLeft(0);
+    }, 250);
+
+    return () => window.clearInterval(intervalId);
+  }, [retryDeadline]);
 
   const {
     destinations,
@@ -74,26 +137,52 @@ const Reviews: React.FC = () => {
   const canGoToPreviousPage = page > 1;
   const canGoToNextPage = page < pagination.last_page;
 
+  const isCountingDown = retryDeadline !== null;
+
+  const clearFieldError = (field: ReviewField) =>
+    setFieldErrors((prev) => {
+      if (!(field in prev)) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+
+  /** Aria props and the error border for a form field; only the border color changes. */
+  const reviewFieldProps = (field: ReviewField) => ({
+    'aria-invalid': fieldErrors[field] ? true : undefined,
+    'aria-describedby': fieldErrors[field] ? reviewErrorId(field) : undefined,
+    className: `w-full px-4 py-2 rounded-md border-2 ${fieldErrors[field] ? 'border-red-600' : 'border-gray-200'} focus:border-primary focus:outline-none`,
+  });
+
+  const reviewFieldMessage = (field: ReviewField) =>
+    fieldErrors[field] ? (
+      <p id={reviewErrorId(field)} className="text-sm text-red-600 mt-1">
+        {fieldErrors[field]}
+      </p>
+    ) : null;
+
+  const isRetryPending = () =>
+    retryDeadlineRef.current !== null && Date.now() < retryDeadlineRef.current;
+
   const addReviewData = async () => {
-    if (!formName.trim()) {
-      toast.error('Nama wajib diisi.');
-      return;
-    }
-    if (!formDestination) {
-      toast.error('Pilih destinasi.');
-      return;
-    }
-    if (!formRating) {
-      toast.error('Pilih rating.');
-      return;
-    }
-    if (!formReviews.trim()) {
-      toast.error('Ulasan wajib diisi.');
+    if (isSubmittingRef.current || isRetryPending()) {
       return;
     }
 
+    const clientErrors = reviewFieldErrors({
+      name: formName,
+      destination_slug: formDestination,
+      rating: formRating,
+      text: formReviews,
+    });
+    setFieldErrors(clientErrors);
+    if (focusFirstReviewError(clientErrors)) {
+      return;
+    }
+
+    isSubmittingRef.current = true;
+    setIsLoadingReview(true);
     try {
-      setIsLoadingReview(true);
       const payload: AddReview = {
         name: formName.trim(),
         text: formReviews.trim(),
@@ -106,11 +195,38 @@ const Reviews: React.FC = () => {
       setFormDestination('');
       setFormRating(undefined);
       setFormReviews('');
-      listQuery.resetPage();
+      setFieldErrors({});
+      // One reload of page 1 with the active filters: moving to page 1 loads it, and on
+      // page 1 the URL does not change, so the list is reloaded directly.
+      if (latestList.current.page > 1) {
+        listQuery.resetPage();
+      } else {
+        void latestList.current.reload();
+      }
     } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 422) {
+        const { fieldErrors: serverErrors, otherMessages } = reviewValidationErrors(caught.errors);
+        if (Object.keys(serverErrors).length > 0 || otherMessages.length > 0) {
+          setFieldErrors(serverErrors);
+          focusFirstReviewError(serverErrors);
+          otherMessages.forEach((message) => toast.error(message));
+          return;
+        }
+      }
+
+      if (caught instanceof ApiError && caught.status === 429) {
+        const now = Date.now();
+        const seconds = parseRetryAfter(caught.headers.get('Retry-After'), now);
+        if (seconds !== null) {
+          retryDeadlineRef.current = now + seconds * 1000;
+          setRetryDeadline(retryDeadlineRef.current);
+          setSecondsLeft(seconds);
+        }
+      }
+
       handleApiError(caught);
     } finally {
-      reload();
+      isSubmittingRef.current = false;
       setIsLoadingReview(false);
     }
   }
@@ -301,10 +417,15 @@ const Reviews: React.FC = () => {
                   type="text"
                   id="name"
                   placeholder="Nama Anda"
-                  className="w-full px-4 py-2 rounded-md border-2 border-gray-200 focus:border-primary focus:outline-none"
+                  maxLength={REVIEW_NAME_MAX_LENGTH}
+                  {...reviewFieldProps('name')}
                   value={formName}
-                  onChange={(event) => setFormName(event.target.value)}
+                  onChange={(event) => {
+                    setFormName(event.target.value);
+                    clearFieldError('name');
+                  }}
                 />
+                {reviewFieldMessage('name')}
               </div>
 
               <div className="mb-4">
@@ -313,10 +434,13 @@ const Reviews: React.FC = () => {
                 </label>
                 <select
                   id="destination"
-                  className="w-full px-4 py-2 rounded-md border-2 border-gray-200 focus:border-primary focus:outline-none"
+                  {...reviewFieldProps('destination_slug')}
                   value={formDestination}
                   disabled={isLoadingDestinations}
-                  onChange={(event) => setFormDestination(event.target.value)}
+                  onChange={(event) => {
+                    setFormDestination(event.target.value);
+                    clearFieldError('destination_slug');
+                  }}
                 >
                   <option value="">
                     {isLoadingDestinations ? 'Memuat destinasi...' : 'Pilih Destinasi'}
@@ -327,24 +451,35 @@ const Reviews: React.FC = () => {
                     </option>
                   ))}
                 </select>
+                {reviewFieldMessage('destination_slug')}
               </div>
 
               <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <span id="review-rating-label" className="block text-sm font-medium text-gray-700 mb-1">
                   Rating
-                </label>
-                <div className="flex space-x-2">
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby="review-rating-label"
+                  aria-describedby={fieldErrors.rating ? reviewErrorId('rating') : undefined}
+                  className="flex space-x-2"
+                >
                   {[1, 2, 3, 4, 5].map((rating) => (
                     <button
                       key={rating}
+                      id={`review-rating-${rating}`}
                       type="button"
-                      onClick={() => setFormRating(rating)}
+                      onClick={() => {
+                        setFormRating(rating);
+                        clearFieldError('rating');
+                      }}
                       className="w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500"
                     >
                       <Star className={`h-6 w-6 ${formRating && rating <= formRating ? 'text-accent-dark fill-current' : 'text-gray-400'}`} />
                     </button>
                   ))}
                 </div>
+                {reviewFieldMessage('rating')}
                 {formRating && formRating > 0 ? (
                   <p className="text-sm text-gray-600 mt-2">Rating: {formRating} bintang</p>
                 ) : ''}
@@ -358,15 +493,26 @@ const Reviews: React.FC = () => {
                   id="review"
                   rows={5}
                   placeholder="Ceritakan pengalaman Anda..."
-                  className="w-full px-4 py-2 rounded-md border-2 border-gray-200 focus:border-primary focus:outline-none"
+                  maxLength={REVIEW_TEXT_MAX_LENGTH}
+                  {...reviewFieldProps('text')}
                   value={formReviews}
-                  onChange={(event) => setFormReviews(event.target.value)}
+                  onChange={(event) => {
+                    setFormReviews(event.target.value);
+                    clearFieldError('text');
+                  }}
                 ></textarea>
+                <div className="flex justify-between gap-4">
+                  <div>{reviewFieldMessage('text')}</div>
+                  {/* The length maxLength limits: UTF-16 code units, like the browser counts. */}
+                  <p className="text-sm text-gray-500 mt-1 shrink-0">
+                    {formReviews.length}/{REVIEW_TEXT_MAX_LENGTH}
+                  </p>
+                </div>
               </div>
 
               <button
                 type="submit"
-                disabled={isLoadingReview}
+                disabled={isLoadingReview || isCountingDown}
                 className="inline-flex items-center bg-primary hover:bg-primary-dark text-white font-medium px-6 py-3 rounded-md shadow transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isLoadingReview ?
@@ -380,12 +526,21 @@ const Reviews: React.FC = () => {
                   <span>Mengunggah...</span>
                 </>
                 :
+                isCountingDown ?
+                <span>Tunggu {secondsLeft} detik</span>
+                :
                 <>
                   <Send className="mr-2 h-5 w-5" />
                   Kirim Ulasan
                 </>
                 }
               </button>
+              {/* Always rendered, so screen readers hear the countdown when it starts. */}
+              <p role="status" className={isCountingDown ? 'text-sm text-gray-600 mt-2' : undefined}>
+                {isCountingDown
+                  ? `Terlalu banyak ulasan terkirim. Silakan tunggu ${secondsLeft} detik sebelum mengirim lagi.`
+                  : ''}
+              </p>
             </form>
           </div>
         </div>

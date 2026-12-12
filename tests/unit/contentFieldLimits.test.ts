@@ -9,6 +9,8 @@ import {
   fieldErrorLists,
   isUnsupportedChoice,
   photoSpotFieldErrors,
+  reviewFieldErrors,
+  reviewValidationErrors,
   roomTypePriceFromApi,
   shiftRowErrors,
   transportationFieldErrors,
@@ -400,5 +402,109 @@ describe('shiftRowErrors', () => {
 
   it('leaves the rows above the removed one in place', () => {
     assert.deepEqual(shiftRowErrors({ 'roomTypes.0.price': 'a' }, 'roomTypes', 3), { 'roomTypes.0.price': 'a' });
+  });
+});
+
+describe('reviewFieldErrors', () => {
+  const validReview = { name: 'Rina', destination_slug: 'pantai-temajuk', rating: 5, text: 'Pantainya bersih.' };
+  const review = (values: Partial<typeof validReview> & { rating?: number | undefined }) =>
+    reviewFieldErrors({ ...validReview, ...values });
+
+  it('accepts a complete review', () => {
+    assert.deepEqual(review({}), {});
+  });
+
+  it('flags every empty field with its own message', () => {
+    assert.deepEqual(reviewFieldErrors({ name: '', destination_slug: '', rating: undefined, text: '' }), {
+      name: 'Nama wajib diisi.',
+      destination_slug: 'Pilih destinasi.',
+      rating: 'Pilih rating.',
+      text: 'Ulasan wajib diisi.',
+    });
+  });
+
+  it('flags a name or review that holds only spaces', () => {
+    assert.deepEqual(review({ name: '   ', text: ' \n\t ' }), {
+      name: 'Nama wajib diisi.',
+      text: 'Ulasan wajib diisi.',
+    });
+  });
+
+  it('flags a rating outside 1 to 5', () => {
+    for (const rating of [0, 6, 2.5, Number.NaN]) {
+      assert.equal(review({ rating }).rating, 'Pilih rating.');
+    }
+    for (const rating of [1, 5]) {
+      assert.equal(review({ rating }).rating, undefined);
+    }
+  });
+
+  it('accepts a 255 code point name and a 512 code point review', () => {
+    assert.deepEqual(review({ name: text(255), text: text(512) }), {});
+  });
+
+  it('flags a 256 code point name and a 513 code point review', () => {
+    assert.deepEqual(review({ name: text(256), text: text(513) }), {
+      name: 'Nama tidak boleh lebih dari 255 karakter (saat ini 256).',
+      text: 'Ulasan tidak boleh lebih dari 512 karakter (saat ini 513).',
+    });
+  });
+
+  it('does not count leading and trailing spaces', () => {
+    assert.deepEqual(review({ name: `  ${text(255)}  `, text: `\n ${text(512)} \n` }), {});
+  });
+
+  it('counts each emoji as one character', () => {
+    assert.deepEqual(review({ name: '😀'.repeat(255), text: '👍🏽'.repeat(256) }), {});
+    assert.match(review({ name: '😀'.repeat(256) }).name ?? '', /saat ini 256/);
+    assert.match(review({ text: '😀'.repeat(513) }).text ?? '', /saat ini 513/);
+  });
+
+  it('counts each line break as one character', () => {
+    assert.deepEqual(review({ text: 'a'.repeat(510) + '\nb' }), {});
+    assert.match(review({ text: 'a'.repeat(511) + '\nb' }).text ?? '', /saat ini 513\)\.$/);
+    assert.match(review({ text: 'a\n'.repeat(256) + 'b' }).text ?? '', /saat ini 513/);
+  });
+});
+
+describe('reviewValidationErrors', () => {
+  it('puts the first message of each review field under that field', () => {
+    assert.deepEqual(
+      reviewValidationErrors({
+        name: ['Nama terlalu panjang.', 'Kedua'],
+        text: ['Ulasan terlalu panjang.'],
+        destination_slug: ['Destinasi yang dipilih tidak ditemukan.'],
+        rating: ['Rating maksimal 5.'],
+      }),
+      {
+        fieldErrors: {
+          name: 'Nama terlalu panjang.',
+          text: 'Ulasan terlalu panjang.',
+          destination_slug: 'Destinasi yang dipilih tidak ditemukan.',
+          rating: 'Rating maksimal 5.',
+        },
+        otherMessages: [],
+      }
+    );
+  });
+
+  it('keeps every message of other keys apart, one per message', () => {
+    assert.deepEqual(reviewValidationErrors({ name: 'Nama salah.', captcha: ['Satu', 'Dua'] }), {
+      fieldErrors: { name: 'Nama salah.' },
+      otherMessages: ['Satu', 'Dua'],
+    });
+  });
+
+  it('skips blank and non-string messages', () => {
+    assert.deepEqual(reviewValidationErrors({ name: [' ', 'Nama salah.'], text: [], other: [42, ''] }), {
+      fieldErrors: { name: 'Nama salah.' },
+      otherMessages: [],
+    });
+  });
+
+  it('returns nothing for a body without field errors', () => {
+    for (const errors of [undefined, null, [], 'pesan']) {
+      assert.deepEqual(reviewValidationErrors(errors), { fieldErrors: {}, otherMessages: [] });
+    }
   });
 });
