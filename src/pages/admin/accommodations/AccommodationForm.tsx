@@ -23,8 +23,8 @@ import {
   PRICE_MAX,
   SHORT_TEXT_MAX_LENGTH,
   accommodationFieldErrors,
-  type FieldErrors,
 } from '../../../utils/contentFieldLimits';
+import { focusFirstInvalid, useFieldErrors } from '../../../hooks/useFieldErrors';
 
 const CATEGORY_OPTIONS = ['resort', 'wisma', 'bungalow', 'homestay', 'villa'];
 
@@ -56,7 +56,7 @@ const AccommodationForm: React.FC = () => {
   const [location, setLocation] = useState<string>('');
   const [locationMap, setLocationMap] = useState<string>('');
   const [locationMapError, setLocationMapError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const { setFieldErrors, clearFieldError, fieldProps, fieldMessage } = useFieldErrors();
   const [contacs, setContacs] = useState<string>('');
   const [siteUrl, setSiteUrl] = useState<string>('');
   const [facilities, setFacilities] = useState<string[]>(['']);
@@ -170,14 +170,14 @@ const AccommodationForm: React.FC = () => {
     setFieldErrors(valueErrors);
     setLocationMapError(mapError);
     // Fields in page order, so the first invalid one gets the focus.
-    const firstInvalid = [
-      valueErrors.minPrice && 'minPrice',
-      valueErrors.maxPrice && 'maxPrice',
-      valueErrors.siteUrl && 'siteUrl',
-      mapError && 'location_map',
-    ].find(Boolean);
-    if (firstInvalid) {
-      document.getElementById(firstInvalid)?.focus();
+    if (
+      focusFirstInvalid([
+        valueErrors.minPrice && 'minPrice',
+        valueErrors.maxPrice && 'maxPrice',
+        valueErrors.siteUrl && 'siteUrl',
+        mapError && 'location_map',
+      ])
+    ) {
       return;
     }
 
@@ -238,29 +238,6 @@ const AccommodationForm: React.FC = () => {
       save.finish();
     }
   };
-
-  const clearFieldError = (field: string) =>
-    setFieldErrors((prev) => {
-      if (!(field in prev)) return prev;
-      const next = { ...prev };
-      delete next[field];
-      return next;
-    });
-
-  const fieldErrorProps = (field: string) => ({
-    id: field,
-    name: field,
-    'aria-invalid': fieldErrors[field] ? true : undefined,
-    'aria-describedby': fieldErrors[field] ? `${field}-error` : undefined,
-    className: `w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-primary focus:border-transparent ${fieldErrors[field] ? 'border-red-600' : 'border-gray-300'}`,
-  });
-
-  const fieldErrorMessage = (field: string) =>
-    fieldErrors[field] ? (
-      <p id={`${field}-error`} className="text-sm text-red-600 mt-1">
-        {fieldErrors[field]}
-      </p>
-    ) : null;
 
   // Facilities helpers
   const addFacility = () => setFacilities((prev) => [...prev, '']);
@@ -351,7 +328,7 @@ const AccommodationForm: React.FC = () => {
                     Harga Minimum (Rp) *
                   </label>
                   <input
-                    {...fieldErrorProps('minPrice')}
+                    {...fieldProps('minPrice')}
                     type="number"
                     min="0"
                     max={PRICE_MAX}
@@ -365,7 +342,7 @@ const AccommodationForm: React.FC = () => {
                     placeholder="250000"
                     required
                   />
-                  {fieldErrorMessage('minPrice')}
+                  {fieldMessage('minPrice')}
                 </div>
 
                 <div>
@@ -373,7 +350,7 @@ const AccommodationForm: React.FC = () => {
                     Harga Maksimum (Rp) *
                   </label>
                   <input
-                    {...fieldErrorProps('maxPrice')}
+                    {...fieldProps('maxPrice')}
                     type="number"
                     min="0"
                     max={PRICE_MAX}
@@ -386,7 +363,7 @@ const AccommodationForm: React.FC = () => {
                     placeholder="500000"
                     required
                   />
-                  {fieldErrorMessage('maxPrice')}
+                  {fieldMessage('maxPrice')}
                 </div>
 
                 <div>
@@ -409,7 +386,7 @@ const AccommodationForm: React.FC = () => {
                     URL Website
                   </label>
                   <input
-                    {...fieldErrorProps('siteUrl')}
+                    {...fieldProps('siteUrl')}
                     type="url"
                     value={siteUrl}
                     onChange={(e) => {
@@ -419,7 +396,7 @@ const AccommodationForm: React.FC = () => {
                     maxLength={SHORT_TEXT_MAX_LENGTH}
                     placeholder="https://www.example.com"
                   />
-                  {fieldErrorMessage('siteUrl')}
+                  {fieldMessage('siteUrl')}
                 </div>
               </div>
 

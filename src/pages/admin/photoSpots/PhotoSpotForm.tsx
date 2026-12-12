@@ -30,8 +30,8 @@ import {
   PHOTO_SPOT_FULL_DESCRIPTION_MAX_LENGTH,
   SHORT_TEXT_MAX_LENGTH,
   photoSpotFieldErrors,
-  type FieldErrors,
 } from '../../../utils/contentFieldLimits';
+import { focusFirstInvalid, useFieldErrors } from '../../../hooks/useFieldErrors';
 
 const LIST_PATH = '/admin/photo-spots';
 
@@ -64,7 +64,7 @@ const PhotoSpotForm: React.FC = () => {
   const [location, setLocation] = useState<string>('');
   const [locationMap, setLocationMap] = useState<string>('');
   const [locationMapError, setLocationMapError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const { setFieldErrors, clearFieldError, fieldProps, fieldMessage } = useFieldErrors();
   const [nearestAttraction, setNearestAttraction] = useState<string[]>(['']);
   const [tips, setTips] = useState<string[]>(['']);
   const gallerySlots = useGallerySlots(id);
@@ -251,14 +251,14 @@ const PhotoSpotForm: React.FC = () => {
     setFieldErrors(textErrors);
     setLocationMapError(mapError);
     // Fields in page order, so the first invalid one gets the focus.
-    const firstInvalid = [
-      textErrors.location && 'location',
-      mapError && 'location_map',
-      textErrors.description && 'description',
-      textErrors.full_description && 'full_description',
-    ].find(Boolean);
-    if (firstInvalid) {
-      document.getElementById(firstInvalid)?.focus();
+    if (
+      focusFirstInvalid([
+        textErrors.location && 'location',
+        mapError && 'location_map',
+        textErrors.description && 'description',
+        textErrors.full_description && 'full_description',
+      ])
+    ) {
       return;
     }
 
@@ -323,29 +323,6 @@ const PhotoSpotForm: React.FC = () => {
       save.finish();
     }
   };
-
-  const clearFieldError = (field: string) =>
-    setFieldErrors((prev) => {
-      if (!(field in prev)) return prev;
-      const next = { ...prev };
-      delete next[field];
-      return next;
-    });
-
-  const fieldErrorProps = (field: string) => ({
-    id: field,
-    name: field,
-    'aria-invalid': fieldErrors[field] ? true : undefined,
-    'aria-describedby': fieldErrors[field] ? `${field}-error` : undefined,
-    className: `w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-primary focus:border-transparent ${fieldErrors[field] ? 'border-red-600' : 'border-gray-300'}`,
-  });
-
-  const fieldErrorMessage = (field: string) =>
-    fieldErrors[field] ? (
-      <p id={`${field}-error`} className="text-sm text-red-600 mt-1">
-        {fieldErrors[field]}
-      </p>
-    ) : null;
 
   const categoryOptions = photoSpotCategoryOptions(listCategories, recordCategory, category);
 
@@ -505,7 +482,7 @@ const PhotoSpotForm: React.FC = () => {
               <div className="mt-6">
                 <label htmlFor="location" className="block text-sm font-medium text-gray-700 mb-2">Alamat *</label>
                 <textarea
-                  {...fieldErrorProps('location')}
+                  {...fieldProps('location')}
                   value={location}
                   onChange={(e) => {
                     clearFieldError('location');
@@ -516,7 +493,7 @@ const PhotoSpotForm: React.FC = () => {
                   required
                   placeholder="Masukkan alamat spot foto"
                 />
-                {fieldErrorMessage('location')}
+                {fieldMessage('location')}
               </div>
 
               <div className="mt-6">
@@ -546,7 +523,7 @@ const PhotoSpotForm: React.FC = () => {
               <div className="mt-6">
                 <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-2">Deskripsi Singkat *</label>
                 <textarea
-                  {...fieldErrorProps('description')}
+                  {...fieldProps('description')}
                   value={description}
                   onChange={(e) => {
                     clearFieldError('description');
@@ -557,13 +534,13 @@ const PhotoSpotForm: React.FC = () => {
                   required
                   placeholder="Masukkan deskripsi singkat spot foto"
                 />
-                {fieldErrorMessage('description')}
+                {fieldMessage('description')}
               </div>
 
               <div className="mt-6">
                 <label htmlFor="full_description" className="block text-sm font-medium text-gray-700 mb-2">Deskripsi Lengkap *</label>
                 <textarea
-                  {...fieldErrorProps('full_description')}
+                  {...fieldProps('full_description')}
                   value={fullDescription}
                   onChange={(e) => {
                     clearFieldError('full_description');
@@ -574,7 +551,7 @@ const PhotoSpotForm: React.FC = () => {
                   required
                   placeholder="Masukkan deskripsi lengkap spot foto"
                 />
-                {fieldErrorMessage('full_description')}
+                {fieldMessage('full_description')}
               </div>
             </div>
 

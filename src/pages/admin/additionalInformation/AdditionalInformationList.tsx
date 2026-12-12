@@ -73,6 +73,8 @@ const AdditionalInformationList: React.FC = () => {
       document.getElementById('additional_information_type')?.focus();
     } else if (payload.type === 'paragraph') {
       document.getElementById('additional_information_description')?.focus();
+    } else {
+      document.querySelector<HTMLInputElement>('[data-additional-information-row]')?.focus();
     }
     return false;
   }
@@ -285,6 +287,7 @@ const AdditionalInformationList: React.FC = () => {
                         <input
                           key={index+'-list'}
                           type="text"
+                          data-additional-information-row
                           value={item}
                           onKeyDown={(e)=>{
                             if(e.key === 'Enter') {
