@@ -5,10 +5,12 @@ export interface Review {
     rating: number,
     created_at: string,
     updated_at: string,
+    // `id` holds the destination slug. ReviewResource sends null when the
+    // review has no destination relation.
     destination: {
         id : string,
         title : string
-    }
+    } | null
 }
 
 export interface AddReview {

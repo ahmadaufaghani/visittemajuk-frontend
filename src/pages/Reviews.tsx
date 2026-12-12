@@ -4,7 +4,6 @@ import SectionTitle from '../components/SectionTitle';
 import Testimonial from '../components/Testimonial';
 import { useDestinations } from '../hooks/useDestinations';
 import { ChevronLeft, ChevronRight, Compass, Search, Send, Star } from 'lucide-react';
-import avatar from '../assets/img/user.png'
 import { ClipLoader, PuffLoader } from 'react-spinners';
 import { AddReview} from '../types/review';
 import { createReviews } from '../services/reviewsApi';
@@ -366,12 +365,12 @@ const Reviews: React.FC = () => {
           {!isLoading && !error && reviews.length > 0 && (
             reviews.map((review) => (
               <Testimonial
-                key={`${review.destination?.title ?? 'review'}-${review.id}`}
+                key={review.id}
                 name={review.name}
                 date={dateFormatter(review.created_at)}
                 rating={review.rating}
                 text={review.text}
-                imageUrl={avatar}
+                destination={review.destination && { slug: review.destination.id, title: review.destination.title }}
               />
             ))
           )}

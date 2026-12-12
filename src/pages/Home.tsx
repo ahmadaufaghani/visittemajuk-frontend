@@ -20,7 +20,6 @@ import {
   AlertCircle,
   RefreshCw,
 } from 'lucide-react';
-import avatar from '../assets/img/user.png'
 import { useReviews } from '../hooks/useReview';
 import dateFormatter from '../utils/dateFormatter';
 import { usePhotoSpots } from '../hooks/usePhotoSpots';
@@ -518,7 +517,7 @@ const Home: React.FC = () => {
                     date={dateFormatter(review.created_at)}
                     rating={review.rating}
                     text={review.text}
-                    imageUrl={avatar}
+                    destination={review.destination && { slug: review.destination.id, title: review.destination.title }}
                   />
                 </div>
               ))}
