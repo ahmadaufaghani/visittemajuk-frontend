@@ -455,9 +455,14 @@ describe('reviewFieldErrors', () => {
   });
 
   it('counts each emoji as one character', () => {
-    assert.deepEqual(review({ name: '😀'.repeat(255), text: '👍🏽'.repeat(256) }), {});
+    assert.deepEqual(review({ name: '😀'.repeat(255), text: '😀'.repeat(512) }), {});
     assert.match(review({ name: '😀'.repeat(256) }).name ?? '', /saat ini 256/);
     assert.match(review({ text: '😀'.repeat(513) }).text ?? '', /saat ini 513/);
+  });
+
+  it('counts an emoji with a skin tone as its two code points, like the API', () => {
+    assert.deepEqual(review({ text: '👍🏽'.repeat(256) }), {});
+    assert.match(review({ text: '👍🏽'.repeat(256) + 'a' }).text ?? '', /saat ini 513/);
   });
 
   it('counts each line break as one character', () => {
