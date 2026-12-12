@@ -1,19 +1,15 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Star } from 'lucide-react';
+import type { Review } from '../types/review';
 import { nameInitial } from '../utils/nameInitial';
-
-interface TestimonialDestination {
-  slug: string;
-  title: string;
-}
 
 interface TestimonialProps {
   name: string;
   date: string;
   rating: number;
   text: string;
-  destination?: TestimonialDestination | null;
+  destination: Review['destination'];
 }
 
 const Testimonial: React.FC<TestimonialProps> = ({
@@ -36,7 +32,7 @@ const Testimonial: React.FC<TestimonialProps> = ({
           <h3 className="font-semibold text-gray-800">{name}</h3>
           {destination && (
             <Link
-              to={`/destinasi/${encodeURIComponent(destination.slug)}`}
+              to={`/destinasi/${encodeURIComponent(destination.id)}`}
               className="block text-sm font-medium text-primary hover:text-primary-dark [overflow-wrap:anywhere] transition-colors duration-200"
             >
               {destination.title}

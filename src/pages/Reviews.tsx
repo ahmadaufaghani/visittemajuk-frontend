@@ -370,7 +370,7 @@ const Reviews: React.FC = () => {
                 date={dateFormatter(review.created_at)}
                 rating={review.rating}
                 text={review.text}
-                destination={review.destination && { slug: review.destination.id, title: review.destination.title }}
+                destination={review.destination}
               />
             ))
           )}
