@@ -277,7 +277,7 @@ describe('accommodationFormErrors', () => {
   });
 
   it('rejects a site URL that does not parse as an absolute URL', () => {
-    for (const siteUrl of ['bukan url', 'example.com', '/halaman']) {
+    for (const siteUrl of ['bukan url', 'example.com', '/halaman', 'mailto:a@b.com', 'javascript:alert(1)']) {
       assert.equal(
         accommodationFormErrors({ ...validForm, siteUrl }).siteUrl,
         'URL website harus berupa URL yang valid.',

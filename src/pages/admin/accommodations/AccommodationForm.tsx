@@ -124,7 +124,7 @@ const AccommodationForm: React.FC = () => {
     }
   }, [isEdit, id]);
 
-  // A picked file answers the "image required" message. The file input's own handler is left as is.
+  // Clears the "image required" message once the form holds an image, picked or stored.
   useEffect(() => {
     if (image) clearFieldError('image');
   }, [image, clearFieldError]);

@@ -5,6 +5,8 @@
 // check the payload they are about to send, so an over-limit value (including one loaded
 // from an older record) gets a field message before any request and is never cut.
 
+import type { RoomTypePayload } from '../types/accommodation';
+
 export const SHORT_TEXT_MAX_LENGTH = 255;
 export const PHOTO_SPOT_FULL_DESCRIPTION_MAX_LENGTH = 896;
 export const ADDITIONAL_INFORMATION_DESCRIPTION_MAX_LENGTH = 512;
@@ -169,13 +171,6 @@ export function transportationFieldErrors(values: { title: string; difficulty: s
   });
 }
 
-export interface RoomTypeFormValues {
-  name: string;
-  description: string;
-  capacity: string;
-  price: string;
-}
-
 export interface AccommodationFormValues {
   title: string;
   category: string;
@@ -188,17 +183,17 @@ export interface AccommodationFormValues {
   minPrice: string;
   maxPrice: string;
   siteUrl: string;
-  roomTypes: readonly RoomTypeFormValues[];
+  roomTypes: readonly RoomTypePayload[];
 }
 
 function requiredError(label: string, value: string): string | undefined {
   return value.trim() === '' ? `${label} wajib diisi.` : undefined;
 }
 
-function isAbsoluteUrl(value: string): boolean {
+/** An absolute http(s) URL. The API's `url` rule also refuses schemes such as `mailto:`. */
+function isWebUrl(value: string): boolean {
   try {
-    new URL(value);
-    return true;
+    return ['http:', 'https:'].includes(new URL(value).protocol);
   } catch {
     return false;
   }
@@ -225,7 +220,7 @@ export function accommodationFormErrors(values: AccommodationFormValues): FieldE
     fullDescription: requiredError('Deskripsi lengkap', values.fullDescription),
   });
   const limitErrors = accommodationFieldErrors(values);
-  if (limitErrors.siteUrl === undefined && siteUrl !== '' && !isAbsoluteUrl(siteUrl)) {
+  if (limitErrors.siteUrl === undefined && siteUrl !== '' && !isWebUrl(siteUrl)) {
     limitErrors.siteUrl = 'URL website harus berupa URL yang valid.';
   }
 
