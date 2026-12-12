@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import Slider from 'react-slick';
 import Hero from '../components/Hero';
 import SectionTitle from '../components/SectionTitle';
 import Card from '../components/Card';
+import AccessibleSlider from '../components/AccessibleSlider';
 import Testimonial from '../components/Testimonial';
 import { useAccommodations } from '../hooks/useAccommodations';
 import { useDestinations } from '../hooks/useDestinations';
@@ -165,7 +165,7 @@ const Home: React.FC = () => {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
               <div
-                className={`transition-all duration-1000 ease-out transform ${
+                className={`transition-all duration-1000 ease-out transform motion-reduce:transition-none motion-reduce:translate-x-0 ${
                   isLoaded ? 'translate-x-0 opacity-100' : '-translate-x-10 opacity-0'
                 }`}
               >
@@ -175,14 +175,14 @@ const Home: React.FC = () => {
                 <p className="text-gray-600 mb-6 text-lg">{intro.body}</p>
                 <Link
                   to="/destinasi"
-                  className="inline-flex items-center bg-primary hover:bg-primary-dark text-white font-medium px-6 py-3 rounded-md shadow transition-all duration-300 transform hover:scale-105"
+                  className="inline-flex items-center bg-primary hover:bg-primary-dark text-white font-medium px-6 py-3 rounded-md shadow transition-all duration-300 transform hover:scale-105 motion-reduce:hover:scale-100"
                 >
                   Lihat Destinasi
                   <ChevronRight className="ml-2 h-5 w-5" />
                 </Link>
               </div>
               <div
-                className={`transition-all duration-1000 ease-out transform ${
+                className={`transition-all duration-1000 ease-out transform motion-reduce:transition-none motion-reduce:translate-x-0 ${
                   isLoaded ? 'translate-x-0 opacity-100' : 'translate-x-10 opacity-0'
                 } delay-300`}
               >
@@ -254,7 +254,11 @@ const Home: React.FC = () => {
           )}
 
           {!isLoadingDestinations && !destinationsError && displayedDestinations.length > 0 ? (
-            <Slider {...destinationSliderSettings} className="destination-slider">
+            <AccessibleSlider
+              label={resolveHomeSectionTitle(titles, 'destinations')}
+              settings={destinationSliderSettings}
+              className="destination-slider"
+            >
               {displayedDestinations.map((destination) => (
                 <div key={destination.id} className="px-2">
                   <Card
@@ -268,7 +272,7 @@ const Home: React.FC = () => {
                   />
                 </div>
               ))}
-            </Slider>
+            </AccessibleSlider>
           ) : null}
 
           {!isLoadingDestinations && !destinationsError && displayedDestinations.length === 0 && (
@@ -317,7 +321,11 @@ const Home: React.FC = () => {
           )}
 
           {!isLoadingAccommodations && !accommodationsError && displayedAccommodations.length > 0 ? (
-            <Slider {...accommodationSliderSettings} className="accommodation-slider">
+            <AccessibleSlider
+              label={resolveHomeSectionTitle(titles, 'accommodations')}
+              settings={accommodationSliderSettings}
+              className="accommodation-slider"
+            >
               {displayedAccommodations.map((accommodation) => (
                 <div key={accommodation.id} className="px-2">
                   <Card
@@ -331,7 +339,7 @@ const Home: React.FC = () => {
                   />
                 </div>
               ))}
-            </Slider>
+            </AccessibleSlider>
           ) : null}
 
           {!isLoadingAccommodations && !accommodationsError && displayedAccommodations.length === 0 && (
@@ -368,7 +376,7 @@ const Home: React.FC = () => {
                 {resolvedTransportCta.buttonText && resolvedTransportCta.buttonLink && (
                   <Link
                     to={resolvedTransportCta.buttonLink}
-                    className="inline-flex items-center bg-white hover:bg-gray-100 text-primary font-medium px-6 py-3 rounded-md shadow transition-all duration-300 transform hover:scale-105"
+                    className="inline-flex items-center bg-white hover:bg-gray-100 text-primary font-medium px-6 py-3 rounded-md shadow transition-all duration-300 transform hover:scale-105 motion-reduce:hover:scale-100"
                   >
                     <Compass className="mr-2 h-5 w-5" />
                     {resolvedTransportCta.buttonText}
@@ -480,7 +488,11 @@ const Home: React.FC = () => {
           )}
 
           {!isLoadingReviews && !reviewsError && featuredReviews.length > 0 ? (
-            <Slider {...testimonialSliderSettings} className="testimonial-slider">
+            <AccessibleSlider
+              label={resolveHomeSectionTitle(titles, 'testimonials')}
+              settings={testimonialSliderSettings}
+              className="testimonial-slider"
+            >
               {featuredReviews.map((review) => (
                 <div key={`${review.id}-div`} className="px-2 my-6">
                   <Testimonial
@@ -492,7 +504,7 @@ const Home: React.FC = () => {
                   />
                 </div>
               ))}
-            </Slider>
+            </AccessibleSlider>
           ) : null}
 
           {!isLoadingReviews && !reviewsError && featuredReviews.length === 0 && (

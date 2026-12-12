@@ -3,9 +3,9 @@ import { useParams, Link, useLocation } from 'react-router-dom';
 import { getAccommodation } from '../services/accommodationsApi';
 import type { Accommodation } from '../types/accommodation';
 import { MapPin, Phone, Globe, Bed, ArrowLeft } from 'lucide-react';
-import Slider from 'react-slick';
 import { storageUrl } from '../utils/storageUrl';
 import { createGallerySliderSettings } from '../utils/sliderSettings';
+import AccessibleSlider from '../components/AccessibleSlider';
 
 const AccommodationDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -201,7 +201,11 @@ const AccommodationDetail: React.FC = () => {
             {accommodation.accomodation_galleries.length > 0 && (
               <div className="bg-white p-6 rounded-lg shadow-md">
                 <h2 className="text-2xl font-bold text-gray-800 mb-4">Galeri</h2>
-                <Slider {...sliderSettings} className="gallery-slider mb-6">
+                <AccessibleSlider
+                  label={`Galeri ${accommodation.title}`}
+                  settings={sliderSettings}
+                  className="gallery-slider mb-6"
+                >
                   {accommodation.accomodation_galleries.map((gallery, index) => (
                     <div key={gallery.id} className="p-1">
                       <img
@@ -211,7 +215,7 @@ const AccommodationDetail: React.FC = () => {
                       />
                     </div>
                   ))}
-                </Slider>
+                </AccessibleSlider>
               </div>
             )}
           </div>

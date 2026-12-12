@@ -8,6 +8,7 @@ import {
 } from '../utils/destinationLoad';
 import { storageUrl } from '../utils/storageUrl';
 import { createGallerySliderSettings } from '../utils/sliderSettings';
+import AccessibleSlider from '../components/AccessibleSlider';
 import { toLocationMapLink } from '../utils/locationMapUrl';
 import { destinationReviewsPath } from '../utils/destinationLinks';
 import DetailHero from '../components/DetailHero';
@@ -21,7 +22,6 @@ import {
   ExternalLink,
   MessageSquare,
 } from 'lucide-react';
-import Slider from 'react-slick';
 
 const DestinationDetail: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -224,7 +224,11 @@ const DestinationDetail: React.FC = () => {
             <div className="bg-white p-6 rounded-lg shadow-md">
               <h2 className="text-2xl font-bold text-gray-800 mb-4">Galeri</h2>
               {galleries.length > 0 ? (
-                <Slider {...sliderSettings} className="gallery-slider mb-6">
+                <AccessibleSlider
+                  label={`Galeri ${destination.title}`}
+                  settings={sliderSettings}
+                  className="gallery-slider mb-6"
+                >
                   {galleries.map((gallery, index) => (
                     <div key={gallery.id} className="p-1">
                       <img
@@ -234,7 +238,7 @@ const DestinationDetail: React.FC = () => {
                       />
                     </div>
                   ))}
-                </Slider>
+                </AccessibleSlider>
               ) : (
                 <p className="text-gray-500">Galeri belum tersedia.</p>
               )}

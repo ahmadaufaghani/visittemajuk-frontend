@@ -40,7 +40,7 @@ const Hero: React.FC<HeroProps> = ({
       {/* Content */}
       <div className="relative h-full flex items-center justify-center text-center px-4 sm:px-6 lg:px-8">
         <div
-          className={`max-w-3xl transition-all duration-1000 ease-out transform ${
+          className={`max-w-3xl transition-all duration-1000 ease-out transform motion-reduce:transition-none motion-reduce:translate-y-0 ${
             isLoaded ? 'translate-y-0 opacity-100' : 'translate-y-10 opacity-0'
           }`}
         >
@@ -51,7 +51,7 @@ const Hero: React.FC<HeroProps> = ({
           {buttonText && buttonLink && (
             <Link
               to={buttonLink}
-              className="inline-flex items-center bg-accent hover:bg-accent-dark text-primary font-medium px-6 py-3 rounded-md shadow-lg transition-all duration-300 transform hover:scale-105"
+              className="inline-flex items-center bg-accent hover:bg-accent-dark text-primary font-medium px-6 py-3 rounded-md shadow-lg transition-all duration-300 transform hover:scale-105 motion-reduce:hover:scale-100"
             >
               {buttonText}
               <ChevronRight className="ml-2 h-5 w-5" />
@@ -61,9 +61,9 @@ const Hero: React.FC<HeroProps> = ({
       </div>
 
       {/* Scroll indicator */}
-      <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 animate-bounce">
+      <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 animate-bounce motion-reduce:animate-none">
         <div className="w-8 h-12 rounded-full border-2 border-white flex items-start justify-center">
-          <div className="w-1 h-3 bg-white rounded-full mt-2 animate-pulse"></div>
+          <div className="w-1 h-3 bg-white rounded-full mt-2 animate-pulse motion-reduce:animate-none"></div>
         </div>
       </div>
     </div>

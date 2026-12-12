@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Camera, Clock, CornerDownRight, MapPin, RotateCcw } from 'lucide-react';
-import Slider from 'react-slick';
 import { useAuth } from '../contexts/authContextValue';
 import { getPhotoSpot } from '../services/photoSpotsApi';
 import { storageUrl } from '../utils/storageUrl';
 import { createGallerySliderSettings } from '../utils/sliderSettings';
+import AccessibleSlider from '../components/AccessibleSlider';
 import { toGoogleMapsEmbedUrl } from '../utils/locationMapUrl';
 import {
   photoSpotLoadFromData,
@@ -179,7 +179,11 @@ const PhotoSpotDetail: React.FC = () => {
             {/* Gallery */}
             <div className="bg-white p-6 rounded-lg shadow-md">
               <h2 className="text-2xl font-bold text-gray-800 mb-4">Galeri</h2>
-              <Slider {...sliderSettings} className="gallery-slider mb-6">
+              <AccessibleSlider
+                label={`Galeri ${photoSpot.title}`}
+                settings={sliderSettings}
+                className="gallery-slider mb-6"
+              >
                 {galleryImages.map((image, index) => (
                   <div key={index} className="p-1">
                     <img
@@ -189,7 +193,7 @@ const PhotoSpotDetail: React.FC = () => {
                     />
                   </div>
                 ))}
-              </Slider>
+              </AccessibleSlider>
             </div>
           </div>
 

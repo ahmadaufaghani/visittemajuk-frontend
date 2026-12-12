@@ -27,7 +27,7 @@ const Card: React.FC<CardProps> = ({
         <img
           src={imageUrl}
           alt={title}
-          className="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
+          className="w-full h-full object-cover transition-transform duration-500 hover:scale-110 motion-reduce:hover:scale-100"
         />
         {category && (
           <div className="absolute top-4 right-4 bg-accent text-primary font-medium px-3 py-1 rounded-full text-sm">
