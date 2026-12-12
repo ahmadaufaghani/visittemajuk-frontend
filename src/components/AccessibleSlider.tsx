@@ -110,9 +110,11 @@ const AccessibleSlider: React.FC<AccessibleSliderProps> = ({
 
   // Focus bubbles up from the slides, arrows, and dots. Only keyboard focus
   // (:focus-visible) stops autoplay, and focusing the pause button changes nothing.
+  // It is recorded even at a breakpoint without autoplay, so a later resize into
+  // one does not start the slides under the user's focus.
   const handleFocus = (event: React.FocusEvent<HTMLDivElement>) => {
     const target: Element = event.target;
-    if (!hasAutoplayControl || target === pauseButtonRef.current) return;
+    if (target === pauseButtonRef.current) return;
     if (target.matches(':focus-visible')) {
       setStoppedByFocus(true);
     }
@@ -134,7 +136,7 @@ const AccessibleSlider: React.FC<AccessibleSliderProps> = ({
     customPaging: renderDot,
   };
 
-  const PauseIcon = isPlaying ? Pause : Play;
+  const AutoplayIcon = isPlaying ? Pause : Play;
 
   return (
     <div ref={regionRef} role="region" aria-label={label} onFocus={handleFocus}>
@@ -147,7 +149,7 @@ const AccessibleSlider: React.FC<AccessibleSliderProps> = ({
             aria-label={isPlaying ? 'Jeda slide otomatis' : 'Putar slide otomatis'}
             className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-gray-500 bg-white text-gray-800 transition-colors duration-200 hover:bg-gray-100 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            <PauseIcon className="h-5 w-5" aria-hidden="true" />
+            <AutoplayIcon className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
       )}
