@@ -6,10 +6,11 @@ interface DetailHeroProps {
   title: string;
 }
 
-// Darkest at the bottom and at least 55% black across the badge and title, which sit
-// below the wrapper's 4rem top padding, so white text keeps 4.5:1 on a white photo.
+// Darkest at the bottom and at least 55% black from 3rem below the wrapper's top, so the
+// badge and title under its 4rem top padding keep white text at 4.5:1 on a white photo,
+// with 1rem to spare for the badge's padding.
 const TEXT_SCRIM =
-  'linear-gradient(to top, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.55) calc(100% - 4rem), rgba(0, 0, 0, 0) 100%)';
+  'linear-gradient(to top, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.55) calc(100% - 3rem), rgba(0, 0, 0, 0) 100%)';
 
 /**
  * Photo banner at the top of a detail page, 50vh tall. The page puts it 64px from the

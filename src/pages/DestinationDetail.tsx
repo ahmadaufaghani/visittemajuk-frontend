@@ -130,8 +130,8 @@ const DestinationDetail: React.FC = () => {
 
   const { galleries, facilities, activities, tips } = destination;
 
+  // pt-16 matches the transparent Navbar's height at the top of the page.
   return (
-    // pt-16 matches the transparent Navbar's height at the top of the page.
     <div className="min-h-screen pt-16">
       <DetailHero
         imageUrl={storageUrl(destination.image)}
@@ -212,7 +212,7 @@ const DestinationDetail: React.FC = () => {
                   <ul className="list-none mb-6">
                     {tips.map((tip, index) => (
                       <li key={index} className="flex mb-2">
-                        <CornerDownRight className="h-5 w-5 text-primary mr-2 flex-shrink-0 mt-1" />
+                        <CornerDownRight className="h-5 w-5 text-primary mr-2 flex-shrink-0 mt-1" aria-hidden="true" />
                         <span className="text-gray-600">{tip}</span>
                       </li>
                     ))}
@@ -262,10 +262,9 @@ const DestinationDetail: React.FC = () => {
                 </p>
               )}
 
-              <h3 className="text-xl font-semibold text-gray-800 mt-6 mb-4">Ulasan</h3>
               <Link
                 to={destinationReviewsPath(destination.id)}
-                className="inline-flex items-center text-primary hover:text-primary-dark font-medium transition-colors duration-300"
+                className="mt-6 inline-flex items-center text-primary hover:text-primary-dark font-medium transition-colors duration-300"
               >
                 <MessageSquare className="mr-2 h-5 w-5" aria-hidden="true" />
                 Lihat ulasan destinasi ini
