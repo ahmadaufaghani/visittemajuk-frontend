@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import type { GallerySlot, GalleryUploadResult } from '../utils/gallerySlots';
 import { createSaveTracker } from '../utils/saveTracker';
 
@@ -31,7 +31,9 @@ export function useGallerySlots(recordKey: string | undefined) {
   const [isSaving, setIsSaving] = useState(false);
   const [saveTracker] = useState(() => createSaveTracker(setIsSaving));
 
-  useEffect(() => {
+  // Layout effects run in the same commit as the route change, so a save that settles right
+  // after the new record renders already sees itself as stale.
+  useLayoutEffect(() => {
     const keep = keepForRecordRef.current !== null && keepForRecordRef.current === recordKey;
     keepForRecordRef.current = null;
     if (keep) {
@@ -42,7 +44,7 @@ export function useGallerySlots(recordKey: string | undefined) {
     setSlotErrors({});
   }, [recordKey, saveTracker]);
 
-  useEffect(() => () => saveTracker.switchRecord(), [saveTracker]);
+  useLayoutEffect(() => () => saveTracker.switchRecord(), [saveTracker]);
 
   const addSlot = useCallback(() => {
     const id = nextSlotIdRef.current++;
