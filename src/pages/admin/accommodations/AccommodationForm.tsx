@@ -19,6 +19,12 @@ import { storageUrl } from '../../../utils/storageUrl';
 import { GOOGLE_MAPS_EMBED_EXAMPLE, locationMapEmbedError } from '../../../utils/locationMapUrl';
 import { galleryUploadErrorMessage, saveRecordWithGallery } from '../../../utils/gallerySlots';
 import { useGallerySlots } from '../../../hooks/useGallerySlots';
+import {
+  PRICE_MAX,
+  SHORT_TEXT_MAX_LENGTH,
+  accommodationFieldErrors,
+  type FieldErrors,
+} from '../../../utils/contentFieldLimits';
 
 const CATEGORY_OPTIONS = ['resort', 'wisma', 'bungalow', 'homestay', 'villa'];
 
@@ -44,11 +50,13 @@ const AccommodationForm: React.FC = () => {
   const [image, setImage] = useState<File | string | null>(null);
   const [preview, setPreview] = useState<string | undefined>(undefined);
   const [category, setCategory] = useState<string>('');
-  const [minPrice, setMinPrice] = useState<number>(0);
-  const [maxPrice, setMaxPrice] = useState<number>(0);
+  // The raw input text, so an empty input stays empty instead of becoming 0.
+  const [minPrice, setMinPrice] = useState<string>('');
+  const [maxPrice, setMaxPrice] = useState<string>('');
   const [location, setLocation] = useState<string>('');
   const [locationMap, setLocationMap] = useState<string>('');
   const [locationMapError, setLocationMapError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [contacs, setContacs] = useState<string>('');
   const [siteUrl, setSiteUrl] = useState<string>('');
   const [facilities, setFacilities] = useState<string[]>(['']);
@@ -79,8 +87,8 @@ const AccommodationForm: React.FC = () => {
         setFullDescription(res.fullDescription);
         setImage(res.image);
         setCategory(res.category);
-        setMinPrice(res.minPrice);
-        setMaxPrice(res.maxPrice);
+        setMinPrice(String(res.minPrice));
+        setMaxPrice(String(res.maxPrice));
         setLocation(res.location);
         setLocationMap(res.location_map ?? '');
         setContacs(res.contacs);
@@ -129,8 +137,8 @@ const AccommodationForm: React.FC = () => {
       formBody.append('image', image);
     }
     formBody.append('category', category.trim());
-    formBody.append('minPrice', String(minPrice));
-    formBody.append('maxPrice', String(maxPrice));
+    formBody.append('minPrice', minPrice.trim());
+    formBody.append('maxPrice', maxPrice.trim());
     formBody.append('location', location.trim());
     formBody.append('location_map', locationMap.trim());
     formBody.append('contacs', contacs.trim());
@@ -157,10 +165,19 @@ const AccommodationForm: React.FC = () => {
       return;
     }
 
+    const valueErrors = accommodationFieldErrors({ minPrice, maxPrice, siteUrl });
     const mapError = locationMapEmbedError(locationMap);
+    setFieldErrors(valueErrors);
     setLocationMapError(mapError);
-    if (mapError) {
-      document.getElementById('location_map')?.focus();
+    // Fields in page order, so the first invalid one gets the focus.
+    const firstInvalid = [
+      valueErrors.minPrice && 'minPrice',
+      valueErrors.maxPrice && 'maxPrice',
+      valueErrors.siteUrl && 'siteUrl',
+      mapError && 'location_map',
+    ].find(Boolean);
+    if (firstInvalid) {
+      document.getElementById(firstInvalid)?.focus();
       return;
     }
 
@@ -221,6 +238,29 @@ const AccommodationForm: React.FC = () => {
       save.finish();
     }
   };
+
+  const clearFieldError = (field: string) =>
+    setFieldErrors((prev) => {
+      if (!(field in prev)) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+
+  const fieldErrorProps = (field: string) => ({
+    id: field,
+    name: field,
+    'aria-invalid': fieldErrors[field] ? true : undefined,
+    'aria-describedby': fieldErrors[field] ? `${field}-error` : undefined,
+    className: `w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-primary focus:border-transparent ${fieldErrors[field] ? 'border-red-600' : 'border-gray-300'}`,
+  });
+
+  const fieldErrorMessage = (field: string) =>
+    fieldErrors[field] ? (
+      <p id={`${field}-error`} className="text-sm text-red-600 mt-1">
+        {fieldErrors[field]}
+      </p>
+    ) : null;
 
   // Facilities helpers
   const addFacility = () => setFacilities((prev) => [...prev, '']);
@@ -307,37 +347,46 @@ const AccommodationForm: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="minPrice" className="block text-sm font-medium text-gray-700 mb-2">
                     Harga Minimum (Rp) *
                   </label>
                   <input
+                    {...fieldErrorProps('minPrice')}
                     type="number"
                     min="0"
-                    step="1000"
-                    name="minPrice"
+                    max={PRICE_MAX}
+                    step="1"
                     value={minPrice}
-                    onChange={(e) => setMinPrice(Number(e.target.value))}
+                    onChange={(e) => {
+                      clearFieldError('minPrice');
+                      clearFieldError('maxPrice');
+                      setMinPrice(e.target.value);
+                    }}
                     placeholder="250000"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
                     required
                   />
+                  {fieldErrorMessage('minPrice')}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="maxPrice" className="block text-sm font-medium text-gray-700 mb-2">
                     Harga Maksimum (Rp) *
                   </label>
                   <input
+                    {...fieldErrorProps('maxPrice')}
                     type="number"
                     min="0"
-                    step="1000"
-                    name="maxPrice"
+                    max={PRICE_MAX}
+                    step="1"
                     value={maxPrice}
-                    onChange={(e) => setMaxPrice(Number(e.target.value))}
+                    onChange={(e) => {
+                      clearFieldError('maxPrice');
+                      setMaxPrice(e.target.value);
+                    }}
                     placeholder="500000"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
                     required
                   />
+                  {fieldErrorMessage('maxPrice')}
                 </div>
 
                 <div>
@@ -356,17 +405,21 @@ const AccommodationForm: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="siteUrl" className="block text-sm font-medium text-gray-700 mb-2">
                     URL Website
                   </label>
                   <input
+                    {...fieldErrorProps('siteUrl')}
                     type="url"
-                    name="siteUrl"
                     value={siteUrl}
-                    onChange={(e) => setSiteUrl(e.target.value)}
+                    onChange={(e) => {
+                      clearFieldError('siteUrl');
+                      setSiteUrl(e.target.value);
+                    }}
+                    maxLength={SHORT_TEXT_MAX_LENGTH}
                     placeholder="https://www.example.com"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
                   />
+                  {fieldErrorMessage('siteUrl')}
                 </div>
               </div>
 

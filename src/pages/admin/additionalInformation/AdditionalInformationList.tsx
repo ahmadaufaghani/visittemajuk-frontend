@@ -10,6 +10,14 @@ import { AdditionalInformation, AdditionalInformationPayload } from '../../../ty
 import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
 import { ApiError } from '../../../lib/api';
 import { showConfirm } from '../../../utils/confirm';
+import {
+  ADDITIONAL_INFORMATION_DESCRIPTION_MAX_LENGTH,
+  ADDITIONAL_INFORMATION_TYPES,
+  additionalInformationDescription,
+  additionalInformationFieldErrors,
+  fieldErrorLists,
+  isUnsupportedChoice,
+} from '../../../utils/contentFieldLimits';
 
 const AdditionalInformationList: React.FC = () => {
   const [additionalInformation, setAdditionalInformation] = useState<AdditionalInformation[]>([]);
@@ -55,13 +63,27 @@ const AdditionalInformationList: React.FC = () => {
     .finally(() => setIsLoading(false));
   }
 
+  // Checks the payload about to be sent, so the message shows before any request.
+  const payloadIsValid = (payload: AdditionalInformationPayload): boolean => {
+    const fieldErrors = additionalInformationFieldErrors(payload);
+    if (Object.keys(fieldErrors).length === 0) return true;
+
+    setError(fieldErrorLists(fieldErrors));
+    if (fieldErrors.type) {
+      document.getElementById('additional_information_type')?.focus();
+    } else if (payload.type === 'paragraph') {
+      document.getElementById('additional_information_description')?.focus();
+    }
+    return false;
+  }
+
   const addAdditionalInformation = async (): Promise<boolean> => {
-    const formattedList = list.filter(val => val !== " ").join("\n");
     const addInfoBody: AdditionalInformationPayload = {
       title : title,
       type : type,
-      description: type === "paragraph" ? description : formattedList
+      description: additionalInformationDescription(type, description, list)
     } 
+    if (!payloadIsValid(addInfoBody)) return false;
     setIsLoadingForm(true);
     try {
       await createAdditionalInformation(addInfoBody, user.token as string);
@@ -81,12 +103,12 @@ const AdditionalInformationList: React.FC = () => {
   }
 
   const updateAdditionalInformationData = async (id: number): Promise<boolean> => {
-    const formattedList = list.filter(val => val !== " ").join("\n");
     const addInfoBody: AdditionalInformationPayload = {
       title : title,
       type : type,
-      description: type === "paragraph" ? description : formattedList
+      description: additionalInformationDescription(type, description, list)
     }
+    if (!payloadIsValid(addInfoBody)) return false;
     setIsLoadingForm(true);
     try {
       await updateAdditionalInformation(id, addInfoBody, user.token as string);
@@ -201,13 +223,17 @@ const AdditionalInformationList: React.FC = () => {
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Tipe *
               </label>
-              <select name="type" value={type} className={`w-full px-4 py-2 mb-2 rounded-md border-2 border-gray-200 focus:border-primary focus:outline-none ${error && error["type"] && "border-red-600"}`} onChange={(e)=>{
+              <select id="additional_information_type" name="type" value={type} className={`w-full px-4 py-2 mb-2 rounded-md border-2 border-gray-200 focus:border-primary focus:outline-none ${error && error["type"] && "border-red-600"}`} onChange={(e)=>{
                   deleteError("type");
                   setType(e.target.value);
                 }} required>
                 <option value="">- Pilih Tipe Informasi -</option>
                 <option value="paragraph">Paragraf</option>
                 <option value="list">Daftar</option>
+                {/* Keeps an older stored type visible, so submit shows the field message for it. */}
+                {isUnsupportedChoice(type, ADDITIONAL_INFORMATION_TYPES) && (
+                  <option value={type}>{type} (tidak tersedia)</option>
+                )}
               </select>
               <span className="text-sm text-red-600">{error && error["type"] && `*${error["type"]}`.replace("type", "Tipe")}</span>
             </div>
@@ -218,7 +244,9 @@ const AdditionalInformationList: React.FC = () => {
                   Deskripsi *
                 </label>
                 <textarea
+                  id="additional_information_description"
                   name="description"
+                  maxLength={ADDITIONAL_INFORMATION_DESCRIPTION_MAX_LENGTH}
                   value={description}
                   onChange={(e) => {
                     deleteError("description");

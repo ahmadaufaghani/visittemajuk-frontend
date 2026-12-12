@@ -14,6 +14,13 @@ import toast from 'react-hot-toast';
 import { storageUrl } from '../../../utils/storageUrl';
 import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
 import { appendImageFile } from '../../../utils/imageFormField';
+import {
+  SHORT_TEXT_MAX_LENGTH,
+  TRANSPORTATION_DIFFICULTIES,
+  fieldErrorLists,
+  isUnsupportedChoice,
+  transportationFieldErrors,
+} from '../../../utils/contentFieldLimits';
 
 const TransportationForm: React.FC = () => {
 
@@ -56,8 +63,6 @@ const TransportationForm: React.FC = () => {
 
   const [errorTipsCreate, setErrorTipsCreate] = useState<{index: number, errors: Record<string, string[]>}[]>([]);
   const [errorTipsUpdate, setErrorTipsUpdate] = useState<{id: number, errors: Record<string, string[]>}[]>([]);
-
-  const difficulties = ['Mudah', 'Sedang', 'Sulit'];
 
   const showTransportation = async (id: number) => {
     try {
@@ -441,6 +446,18 @@ const TransportationForm: React.FC = () => {
     setErrorStepsUpdate([]);
     setErrorTipsCreate([]);
     setErrorTipsUpdate([]);
+
+    // The main fields are sent on every edit, and on a new record until it is created.
+    // Stop the whole submit here, before any transportation, step or tip request.
+    if (idTransportation || !transportationState) {
+      const fieldErrors = transportationFieldErrors({ title, difficulty });
+      if (Object.keys(fieldErrors).length > 0) {
+        setErrorTransportation(fieldErrorLists(fieldErrors));
+        document.getElementById(fieldErrors.title ? 'title' : 'difficulty')?.focus();
+        return;
+      }
+    }
+
     if(idTransportation) { 
       const transportationUpdate = await updateTransportationData(idTransportation);    
       const step = await addStepsData(idTransportation);
@@ -522,7 +539,9 @@ const TransportationForm: React.FC = () => {
                 <input
                   disabled={isLoadingForm}
                   type="text"
+                  id="title"
                   name="title"
+                  maxLength={SHORT_TEXT_MAX_LENGTH}
                   value={title}
                   onChange={(e) => {
                     deleteErrorTransportation("title");
@@ -541,6 +560,7 @@ const TransportationForm: React.FC = () => {
                 </label>
                 <select
                   disabled={isLoadingForm}
+                  id="difficulty"
                   name="difficulty"
                   value={difficulty}
                   onChange={(e) => {
@@ -552,9 +572,13 @@ const TransportationForm: React.FC = () => {
                   required
                 >
                   <option value="">Pilih Kesulitan</option>
-                  {difficulties.map(item => (
+                  {TRANSPORTATION_DIFFICULTIES.map(item => (
                     <option key={item} value={item}>{item}</option>
                   ))}
+                  {/* Keeps an older stored value visible, so submit shows the field message for it. */}
+                  {isUnsupportedChoice(difficulty, TRANSPORTATION_DIFFICULTIES) && (
+                    <option value={difficulty}>{difficulty} (tidak tersedia)</option>
+                  )}
                 </select>
                  <span className="text-red-600 text-sm">{errorTransportation && errorTransportation["difficulty"] && `*${errorTransportation["difficulty"].toString().replace("difficulty", "Tingkat Kesulitan")}`}</span>
               </div>
