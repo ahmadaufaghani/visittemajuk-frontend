@@ -5,7 +5,7 @@ import dateFormatter from '../../src/utils/dateFormatter.ts';
 const UNAVAILABLE = 'Tanggal tidak tersedia';
 
 describe('dateFormatter: missing or invalid values', () => {
-  for (const value of [null, undefined, '', '   ', 'not-a-date', 'abc 2026', 'July 31, 2026', '2026-13-45 99:99:99']) {
+  for (const value of [null, undefined, '', '   ', 'not-a-date', 'abc 2026', 'July 31, 2026', '2026-13-45 99:99:99', '2026-02-30', '2026-02-29 10:00:00', '2026-04-31T10:00:00Z']) {
     it(`returns the fallback text for ${JSON.stringify(value)}`, () => {
       assert.equal(dateFormatter(value), UNAVAILABLE);
     });
