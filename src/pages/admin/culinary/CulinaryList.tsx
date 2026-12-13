@@ -1,6 +1,6 @@
 import React, { useState, Fragment, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Edit, Trash2, Plus, Eye, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, GalleryThumbnails, MoveUpRight, Upload } from 'lucide-react';
+import { Search, Edit, Trash2, Plus, Eye, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, GalleryThumbnails, MoveUpRight, Upload, Utensils } from 'lucide-react';
 import { useAuth } from '../../../contexts/authContextValue';
 import { ClipLoader, PuffLoader } from "react-spinners";
 import { useCulinaries } from '../../../hooks/useCulinaries';
@@ -12,18 +12,20 @@ import { createCulinaryBanner, deleteCulinary, getCulinaryBanner, updateCulinary
 import { useOverlay } from '../../../contexts/OverlayContext';
 import { ApiError } from '../../../lib/api';
 import { appendImageFile } from '../../../utils/imageFormField';
+import { useAdminListSearch } from '../../../hooks/useAdminListSearch';
+import { pageAfterItemDeletion } from '../../../utils/adminListSearch';
 
 const CulinaryList: React.FC = () => {
   const [selectedRow, setSelectedRow] = useState<number>(0);
-  const [searchTerm, setSearchTerm] = useState<string>('');
+  const { searchDraft, setSearchDraft, search, page, setPage, reset: resetSearch } = useAdminListSearch();
   const [selectedCategory, setSelectedCategory] = useState<string>('');
+  const [actionError, setActionError] = useState<string | null>(null);
   const [id, setId] = useState<number>(0);
   const [title, setTitle] = useState<string>('');
   const [description, setDescription] = useState<string>('');
   const [menu, setMenu] = useState<string>('');
   const [image, setImage] = useState<File | string>('');
   const [preview, setPreview] = useState<string>('');
-  const [page, setPage] = useState<number>(1);
   const [isLoadingBanner, setIsLoadingBanner] = useState<boolean>(false);
   const [isLoadingForm, setIsLoadingForm] = useState<boolean>(false);
   const handleApiError = useApiErrorHandler();
@@ -34,11 +36,25 @@ const CulinaryList: React.FC = () => {
 
 
   const {culinaries, isLoading: isLoadingCulinary, error, reload, meta} = useCulinaries({params:{
-    search : searchTerm,
+    search,
     category: selectedCategory,
     page,
     perPage: 5
   }});
+
+  const handleCategoryChange = (value: string) => {
+    setActionError(null);
+    setSelectedCategory(value);
+    setPage(1);
+  };
+
+  const hasActiveFilters = Boolean(search || selectedCategory);
+
+  const resetFilters = () => {
+    setActionError(null);
+    resetSearch();
+    setSelectedCategory('');
+  };
 
   const handleReset = () => {
     if(id) {
@@ -123,12 +139,25 @@ const CulinaryList: React.FC = () => {
       title: 'Hapus Kuliner',
       message: 'Apakah Anda yakin ingin menghapus tempat kuliner ini?',
       onConfirm: async () => {
+        if (!user.token) {
+          setActionError('Sesi admin tidak valid.');
+          return;
+        }
+
+        setActionError(null);
+
         try {
-          await deleteCulinary(id, user.token as string);
+          await deleteCulinary(id, user.token);
           toast.success("Kuliner berhasil dihapus.");
-          reload();
+          const nextPage = pageAfterItemDeletion(culinaries.length, page);
+          if (nextPage < page) {
+            setPage(nextPage);
+          } else {
+            await reload();
+          }
         } catch (err) {
           handleApiError(err);
+          setActionError('Tempat kuliner belum dapat dihapus.');
         }
       },
     });
@@ -381,8 +410,11 @@ const CulinaryList: React.FC = () => {
                 type="text"
                 placeholder="Cari tempat kuliner..."
                 className="w-full px-4 py-2 pl-10 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                value={searchDraft}
+                onChange={(e) => {
+                  setActionError(null);
+                  setSearchDraft(e.target.value);
+                }}
               />
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
             </div>
@@ -391,7 +423,7 @@ const CulinaryList: React.FC = () => {
             <select
               className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
               value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
+              onChange={(e) => handleCategoryChange(e.target.value)}
             >
               <option value="">Semua Kategori</option>
               {categories.map((category) => (
@@ -404,7 +436,14 @@ const CulinaryList: React.FC = () => {
         </div>
       </div>
 
+      {(error || actionError) && (
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-md p-4">
+          <p className="text-red-700 text-sm">{actionError ?? error}</p>
+        </div>
+      )}
+
       {/* Culinary Table */}
+      {!error && (
       <div className="bg-white rounded-lg shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
@@ -565,7 +604,10 @@ const CulinaryList: React.FC = () => {
                 <button
                   type="button"
                   className="inline-flex h-10 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                  onClick={() => setPage((currentPage) => Math.max(1, currentPage - 1))}
+                  onClick={() => {
+                    setActionError(null);
+                    setPage((currentPage) => Math.max(1, currentPage - 1));
+                  }}
                   disabled={!canGoToPreviousPage}
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -577,7 +619,10 @@ const CulinaryList: React.FC = () => {
                 <button
                   type="button"
                   className="inline-flex h-10 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                  onClick={() => setPage((currentPage) => currentPage + 1)}
+                  onClick={() => {
+                    setActionError(null);
+                    setPage((currentPage) => currentPage + 1);
+                  }}
                   disabled={!canGoToNextPage}
                 >
                   <span className="hidden sm:block">Berikutnya</span>
@@ -602,13 +647,50 @@ const CulinaryList: React.FC = () => {
         }
 
         {!isLoadingCulinary && culinaries.length === 0 && (
-          <div className="text-center py-8">
-            <p className="text-gray-500">Tidak ada tempat kuliner yang ditemukan.</p>
-          </div>
+          hasActiveFilters ? (
+            <div className="text-center py-12">
+              <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-5">
+                <Search className="h-10 w-10 text-gray-400" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-700 mb-2">
+                Tempat kuliner tidak ditemukan
+              </h3>
+              <p className="text-gray-500 mb-6 max-w-md mx-auto">
+                Coba ubah kata kunci atau kategori.
+              </p>
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex items-center px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md transition-colors duration-200"
+              >
+                Reset Filter
+              </button>
+            </div>
+          ) : (
+            <div className="text-center py-12">
+              <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-5">
+                <Utensils className="h-10 w-10 text-gray-400" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-700 mb-2">
+                Data tempat kuliner masih kosong
+              </h3>
+              <p className="text-gray-500 mb-6 max-w-md mx-auto">
+                Belum ada data tempat kuliner yang tersimpan. Mulai tambahkan tempat kuliner pertama Anda sekarang.
+              </p>
+              <Link
+                to="/admin/culinary/add"
+                className="inline-flex items-center bg-primary hover:bg-primary-dark text-white px-5 py-2.5 rounded-md transition-colors duration-200"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Tambah Kuliner
+              </Link>
+            </div>
+          )
         )}
 
 
       </div>
+      )}
     </div>
   );
 };

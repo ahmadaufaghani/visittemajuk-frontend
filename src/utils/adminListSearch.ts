@@ -14,3 +14,12 @@ export function settleSearch(state: AdminListSearchState, draft: string): AdminL
 
   return search === state.search ? state : { search, page: 1 };
 }
+
+/**
+ * Returns the page to show after deleting one item from the current page:
+ * steps back by one when the last visible item (or an already empty list) was
+ * on a page after 1, otherwise stays on `currentPage`.
+ */
+export function pageAfterItemDeletion(visibleItemCount: number, currentPage: number): number {
+  return visibleItemCount <= 1 && currentPage > 1 ? currentPage - 1 : currentPage;
+}
