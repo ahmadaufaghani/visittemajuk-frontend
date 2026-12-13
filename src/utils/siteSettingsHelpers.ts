@@ -6,7 +6,34 @@ import type {
 } from '../types/siteSettings';
 import type { FooterSocialPlatform } from '../types/footerSocial';
 
-export type SiteSettingsTabKey = 'home' | 'footer';
+export const SITE_SETTINGS_TABS = ['home', 'footer'] as const;
+
+export type SiteSettingsTabKey = (typeof SITE_SETTINGS_TABS)[number];
+
+export function getNextSettingsTab(
+  currentTab: SiteSettingsTabKey,
+  key: string,
+): SiteSettingsTabKey | null {
+  const currentIndex = SITE_SETTINGS_TABS.indexOf(currentTab);
+  if (currentIndex === -1) {
+    return null;
+  }
+
+  switch (key) {
+    case 'ArrowRight':
+      return SITE_SETTINGS_TABS[(currentIndex + 1) % SITE_SETTINGS_TABS.length];
+    case 'ArrowLeft':
+      return SITE_SETTINGS_TABS[
+        (currentIndex - 1 + SITE_SETTINGS_TABS.length) % SITE_SETTINGS_TABS.length
+      ];
+    case 'Home':
+      return SITE_SETTINGS_TABS[0];
+    case 'End':
+      return SITE_SETTINGS_TABS[SITE_SETTINGS_TABS.length - 1];
+    default:
+      return null;
+  }
+}
 
 export const DEFAULT_HOME_SECTION_TITLES = {
   features: 'Kenapa Harus Mengunjungi Temajuk?',

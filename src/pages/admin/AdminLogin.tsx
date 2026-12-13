@@ -40,9 +40,9 @@ const AdminLogin: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center px-4">
+      <main className="min-h-screen bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center px-4">
         <p className="text-white">Memuat sesi admin...</p>
-      </div>
+      </main>
     );
   }
 
@@ -88,7 +88,7 @@ const AdminLogin: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center px-4">
+    <main className="min-h-screen bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center px-4">
       <div className="max-w-md w-full">
         <div className="bg-white rounded-lg shadow-xl p-8">
           <div className="text-center mb-8">
@@ -165,7 +165,7 @@ const AdminLogin: React.FC = () => {
 
         </div>
       </div>
-    </div>
+    </main>
   );
 };
 

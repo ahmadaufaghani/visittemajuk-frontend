@@ -44,11 +44,13 @@ import {
   DEFAULT_HOME_SECTION_TITLES,
   MAPPED_SETTINGS_FIELD_KEYS,
   MAPPED_SOCIAL_FIELD_KEYS,
+  SITE_SETTINGS_TABS,
   buildSectionTitlesPayload,
   buildSettingsSnapshotFromForm,
   buildSettingsSnapshotFromSettings,
   classifySettingsErrorTabs,
   getFeatureIconLabel,
+  getNextSettingsTab,
   getSocialPlatformLabel,
   isSiteSettingsDirty,
   normalizeValidationErrors,
@@ -81,7 +83,10 @@ const PAGE_OPTIONS = [
 
 const FEATURE_ICONS = ['Map', 'MapPin', 'Utensils', 'Camera', 'Compass', 'Bus', 'Bed'];
 
-const ICON_COMPONENTS: Record<string, React.ComponentType<{ className?: string }>> = {
+const ICON_COMPONENTS: Record<
+  string,
+  React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>
+> = {
   Map, MapPin, Utensils, Camera, Compass, Bus, Bed,
 };
 
@@ -177,6 +182,7 @@ type SiteImageSlot = 'hero' | 'intro' | 'cta';
 
 interface SiteImageUploadFieldProps {
   label: string;
+  accessibleLabel?: string;
   previewSrc: string;
   previewAlt: string;
   file: File | null;
@@ -189,6 +195,7 @@ interface SiteImageUploadFieldProps {
 
 const SiteImageUploadField: React.FC<SiteImageUploadFieldProps> = ({
   label,
+  accessibleLabel,
   previewSrc,
   previewAlt,
   file,
@@ -197,51 +204,58 @@ const SiteImageUploadField: React.FC<SiteImageUploadFieldProps> = ({
   onCancel,
   errors,
   extraHint,
-}) => (
-  <div>
-    <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-    <div className="flex flex-col md:flex-row md:items-center gap-4">
-      <img
-        src={previewSrc}
-        alt={previewAlt}
-        className="h-32 w-full md:w-56 object-cover rounded border border-gray-200"
-      />
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md cursor-pointer transition-colors">
-            <Upload className="h-4 w-4" />
-            <span>{file ? 'Ganti gambar' : 'Unggah gambar'}</span>
-            <input
-              ref={inputRef}
-              type="file"
-              accept="image/jpeg,image/webp"
-              className="hidden"
-              onChange={onChange}
-            />
-          </label>
+}) => {
+  const slotAccessibleLabel = accessibleLabel ?? label;
+
+  return (
+    <div>
+      <p className="block text-sm font-medium text-gray-700 mb-1">{label}</p>
+      <div className="flex flex-col md:flex-row md:items-center gap-4">
+        <img
+          src={previewSrc}
+          alt={previewAlt}
+          className="h-32 w-full md:w-56 object-cover rounded border border-gray-200"
+        />
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="relative inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2">
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {file ? 'Ganti gambar' : 'Unggah gambar'}
+                <span className="sr-only"> ({slotAccessibleLabel})</span>
+              </span>
+              <input
+                ref={inputRef}
+                type="file"
+                accept="image/jpeg,image/webp"
+                className="sr-only"
+                onChange={onChange}
+              />
+            </label>
+            {file && (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 rounded-md transition-colors"
+              >
+                <X className="h-3.5 w-3.5" />
+                Batal ganti gambar
+              </button>
+            )}
+          </div>
           {file && (
-            <button
-              type="button"
-              onClick={onCancel}
-              className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 rounded-md transition-colors"
-            >
-              <X className="h-3.5 w-3.5" />
-              Batal ganti gambar
-            </button>
+            <p className="text-xs font-medium text-gray-700 break-all">
+              File terpilih: {file.name}
+            </p>
           )}
+          <p className="text-xs text-gray-500">Maks 1 MB. Format: JPG, JPEG, WebP.</p>
+          {extraHint && <p className="text-xs text-gray-500">{extraHint}</p>}
         </div>
-        {file && (
-          <p className="text-xs font-medium text-gray-700 break-all">
-            File terpilih: {file.name}
-          </p>
-        )}
-        <p className="text-xs text-gray-500">Maks 1 MB. Format: JPG, JPEG, WebP.</p>
-        {extraHint && <p className="text-xs text-gray-500">{extraHint}</p>}
       </div>
+      {renderFieldErrors(errors)}
     </div>
-    {renderFieldErrors(errors)}
-  </div>
-);
+  );
+};
 
 const SiteSettingsPage: React.FC = () => {
   const { token } = useAuth();
@@ -268,6 +282,26 @@ const SiteSettingsPage: React.FC = () => {
   const heroImageInputRef = useRef<HTMLInputElement | null>(null);
   const introImageInputRef = useRef<HTMLInputElement | null>(null);
   const ctaImageInputRef = useRef<HTMLInputElement | null>(null);
+  const tabButtonRefs = useRef<Record<SiteSettingsTabKey, HTMLButtonElement | null>>({
+    home: null,
+    footer: null,
+  });
+
+  const handleTabKeyDown = (
+    currentTab: SiteSettingsTabKey,
+    event: React.KeyboardEvent<HTMLButtonElement>,
+  ) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    const nextTab = getNextSettingsTab(currentTab, event.key);
+    if (!nextTab) {
+      return;
+    }
+    event.preventDefault();
+    setActiveTab(nextTab);
+    tabButtonRefs.current[nextTab]?.focus();
+  };
 
   // Home fields
   const [heroTitle, setHeroTitle] = useState('');
@@ -810,15 +844,28 @@ const SiteSettingsPage: React.FC = () => {
             <ExternalLink className="h-4 w-4" />
             <span>Lihat Situs</span>
           </a>
-          <div className="inline-flex bg-white rounded-md shadow-sm border border-gray-200 p-1">
-            {(['home', 'footer'] as SiteSettingsTabKey[]).map((key) => {
+          <div
+            role="tablist"
+            aria-label="Bagian pengaturan situs"
+            className="inline-flex bg-white rounded-md shadow-sm border border-gray-200 p-1"
+          >
+            {SITE_SETTINGS_TABS.map((key) => {
               const tabHasError = key === 'home' ? hasHomeError : hasFooterError;
               const isActive = activeTab === key;
               return (
                 <button
                   key={key}
+                  ref={(node) => {
+                    tabButtonRefs.current[key] = node;
+                  }}
+                  id={`settings-tab-${key}`}
+                  role="tab"
                   type="button"
+                  aria-selected={isActive}
+                  aria-controls={`settings-panel-${key}`}
+                  tabIndex={isActive ? 0 : -1}
                   onClick={() => setActiveTab(key)}
+                  onKeyDown={(event) => handleTabKeyDown(key, event)}
                   className={`inline-flex items-center gap-2 px-4 py-1.5 text-sm font-medium rounded ${
                     isActive ? 'bg-primary text-white' : 'text-gray-700'
                   }`}
@@ -842,532 +889,570 @@ const SiteSettingsPage: React.FC = () => {
         </div>
       </div>
 
-      {isLoading ? (
-        <div className="bg-white rounded-lg shadow-sm p-8 text-center">
-          <p className="text-gray-500">Memuat pengaturan...</p>
-        </div>
-      ) : settingsError ? (
-        <div
-          role="alert"
-          className="bg-white rounded-lg shadow-sm border border-red-200 p-8 text-center space-y-4"
-        >
-          <div className="w-14 h-14 bg-red-50 rounded-full flex items-center justify-center mx-auto">
-            <AlertCircle className="h-7 w-7 text-red-600" />
+      <div
+        id={`settings-panel-${activeTab}`}
+        role="tabpanel"
+        aria-labelledby={`settings-tab-${activeTab}`}
+        className="space-y-6"
+      >
+        {isLoading ? (
+          <div className="bg-white rounded-lg shadow-sm p-8 text-center">
+            <p className="text-gray-500">Memuat pengaturan...</p>
           </div>
-          <div className="space-y-1">
-            <h2 className="text-lg font-semibold text-gray-800">
-              Gagal memuat pengaturan situs
-            </h2>
-            <p className="text-sm text-gray-600">{settingsError}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              void reload();
-            }}
-            className="inline-flex items-center gap-2 bg-primary hover:bg-primary-dark text-white font-medium px-5 py-2 rounded-md transition-colors duration-200"
+        ) : settingsError ? (
+          <div
+            role="alert"
+            className="bg-white rounded-lg shadow-sm border border-red-200 p-8 text-center space-y-4"
           >
-            <RefreshCw className="h-4 w-4" />
-            Coba Lagi
-          </button>
-        </div>
-      ) : (
-        <form onSubmit={handleSubmit} noValidate className="space-y-6">
-          {isDirty && (
-            <div
-              role="status"
-              className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 flex items-start gap-3"
-            >
-              <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-              <p className="text-sm text-amber-800">
-                Ada perubahan yang belum disimpan. Tekan{' '}
-                <span className="font-semibold">Simpan Pengaturan</span> untuk menerapkan perubahan pada Beranda, Brand Footer, dan Kontak Footer.
-              </p>
+            <div className="w-14 h-14 bg-red-50 rounded-full flex items-center justify-center mx-auto">
+              <AlertCircle className="h-7 w-7 text-red-600" />
             </div>
-          )}
-
-          {unmappedFieldErrors.length > 0 && (
-            <div
-              role="alert"
-              className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3"
+            <div className="space-y-1">
+              <h2 className="text-lg font-semibold text-gray-800">
+                Gagal memuat pengaturan situs
+              </h2>
+              <p className="text-sm text-gray-600">{settingsError}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                void reload();
+              }}
+              className="inline-flex items-center gap-2 bg-primary hover:bg-primary-dark text-white font-medium px-5 py-2 rounded-md transition-colors duration-200"
             >
-              <AlertCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
-              <div className="text-sm text-red-700 space-y-1">
-                <p className="font-medium">Beberapa pengaturan gagal divalidasi:</p>
-                <ul className="list-disc pl-5 space-y-0.5">
-                  {unmappedFieldErrors.map((item, index) => (
-                    <li key={`${item.key}-${index}`}>{item.message}</li>
-                  ))}
-                </ul>
+              <RefreshCw className="h-4 w-4" />
+              Coba Lagi
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} noValidate className="space-y-6">
+            {isDirty && (
+              <div
+                role="status"
+                className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 flex items-start gap-3"
+              >
+                <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                <p className="text-sm text-amber-800">
+                  Ada perubahan yang belum disimpan. Tekan{' '}
+                  <span className="font-semibold">Simpan Pengaturan</span> untuk menerapkan perubahan pada Beranda, Brand Footer, dan Kontak Footer.
+                </p>
               </div>
-            </div>
-          )}
+            )}
 
-          {activeTab === 'home' ? (
-            <>
-              {/* Hero Section */}
-              <section className="bg-white rounded-lg shadow-sm p-6 space-y-6">
-                <h2 className="text-lg font-semibold text-gray-800">Hero Beranda</h2>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Judul Hero</label>
-                    <input
-                      type="text"
-                      value={heroTitle}
-                      onChange={(e) => {
-                        setHeroTitle(e.target.value);
-                        clearFieldError('home.hero.title');
-                      }}
-                      className={getFieldClassName(Boolean(fieldErrors['home.hero.title']))}
-                    />
-                    {renderFieldErrors(fieldErrors['home.hero.title'])}
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Subjudul</label>
-                    <input
-                      type="text"
-                      value={heroSubtitle}
-                      onChange={(e) => {
-                        setHeroSubtitle(e.target.value);
-                        clearFieldError('home.hero.subtitle');
-                      }}
-                      className={getFieldClassName(Boolean(fieldErrors['home.hero.subtitle']))}
-                    />
-                    {renderFieldErrors(fieldErrors['home.hero.subtitle'])}
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Teks Tombol</label>
-                    <input
-                      type="text"
-                      value={heroButtonText}
-                      onChange={(e) => {
-                        setHeroButtonText(e.target.value);
-                        clearFieldError('home.hero.button_text');
-                      }}
-                      className={getFieldClassName(Boolean(fieldErrors['home.hero.button_text']))}
-                    />
-                    {renderFieldErrors(fieldErrors['home.hero.button_text'])}
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Tautan Tombol</label>
-                    <select
-                      value={heroButtonLink}
-                      onChange={(e) => {
-                        setHeroButtonLink(e.target.value);
-                        clearFieldError('home.hero.button_link');
-                      }}
-                      className={getFieldClassName(Boolean(fieldErrors['home.hero.button_link']))}
-                    >
-                      <option value="">Tanpa tautan</option>
-                      {PAGE_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                      ))}
-                    </select>
-                    {renderFieldErrors(fieldErrors['home.hero.button_link'])}
-                  </div>
-                </div>
-
-                <SiteImageUploadField
-                  label="Gambar Hero"
-                  previewSrc={heroImagePreview}
-                  previewAlt="Pratinjau hero"
-                  file={heroImageFile}
-                  inputRef={heroImageInputRef}
-                  onChange={(e) => handleImageFileChange('hero', e)}
-                  onCancel={() => handleCancelImageChange('hero')}
-                  errors={fieldErrors['home.hero.image']}
-                />
-              </section>
-
-              {/* Intro Section */}
-              <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
-                <h2 className="text-lg font-semibold text-gray-800">Tentang (Intro)</h2>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Judul</label>
-                  <input
-                    type="text"
-                    value={introTitle}
-                    onChange={(e) => {
-                      setIntroTitle(e.target.value);
-                      clearFieldError('home.intro.title');
-                    }}
-                    className={getFieldClassName(Boolean(fieldErrors['home.intro.title']))}
-                  />
-                  {renderFieldErrors(fieldErrors['home.intro.title'])}
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Isi</label>
-                  <textarea
-                    value={introBody}
-                    onChange={(e) => {
-                      setIntroBody(e.target.value);
-                      clearFieldError('home.intro.body');
-                    }}
-                    rows={5}
-                    className={getFieldClassName(Boolean(fieldErrors['home.intro.body']))}
-                  />
-                  {renderFieldErrors(fieldErrors['home.intro.body'])}
-                </div>
-                <SiteImageUploadField
-                  label="Gambar Pendukung"
-                  previewSrc={introImagePreview}
-                  previewAlt="Pratinjau intro"
-                  file={introImageFile}
-                  inputRef={introImageInputRef}
-                  onChange={(e) => handleImageFileChange('intro', e)}
-                  onCancel={() => handleCancelImageChange('intro')}
-                  errors={fieldErrors['home.intro.image']}
-                />
-              </section>
-
-              {/* Features Section - CRUD */}
-              <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h2 className="text-lg font-semibold text-gray-800">Keunggulan Temajuk</h2>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      Perubahan pada daftar keunggulan disimpan sebagai draf hingga Anda menekan "Simpan Pengaturan".
-                    </p>
-                  </div>
-                  <button type="button" onClick={() => openFeatureForm(null)}
-                    className="inline-flex items-center shrink-0 bg-primary hover:bg-primary-dark text-white px-3 py-1.5 text-sm rounded-md transition-colors">
-                    <Plus className="h-4 w-4 mr-1" /> Tambah Keunggulan
-                  </button>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Judul Bagian</label>
-                  <input
-                    type="text"
-                    value={sectionTitles.features}
-                    onChange={(e) => updateSectionTitle('features', e.target.value)}
-                    placeholder={DEFAULT_HOME_SECTION_TITLES.features}
-                    className={getFieldClassName(Boolean(fieldErrors['home.section_titles.features']))}
-                  />
-                  {renderFieldErrors(fieldErrors['home.section_titles.features'])}
-                </div>
-
-                {features.length === 0 ? (
-                  <p className="text-gray-500 text-center py-4">Belum ada keunggulan. Klik "Tambah Keunggulan" untuk menambahkan.</p>
-                ) : (
-                  <div className="divide-y divide-gray-200">
-                    {features.map((feature, index) => (
-                      <div key={index} className="flex items-start gap-4 py-3">
-                        <div className="flex-1">
-                          <p className="font-medium text-gray-800">{feature.title}</p>
-                          <p className="text-sm text-gray-600 line-clamp-2">{feature.body}</p>
-                          {(() => {
-                            const iconName = feature.icon ?? '';
-                            const iconLabel = getFeatureIconLabel(iconName);
-                            const BadgeIcon = iconName ? ICON_COMPONENTS[iconName] : undefined;
-                            if (BadgeIcon) {
-                              return (
-                                <span className="inline-flex items-center gap-1 mt-1 text-xs bg-gray-100 px-2 py-0.5 rounded">
-                                  <BadgeIcon className="h-3 w-3" /> {iconLabel}
-                                </span>
-                              );
-                            }
-                            return iconName ? (
-                              <span className="inline-block mt-1 text-xs bg-gray-100 px-2 py-0.5 rounded">{iconLabel}</span>
-                            ) : null;
-                          })()}
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => moveFeature(index, 'up')}
-                            disabled={index === 0}
-                            aria-label={`Pindahkan keunggulan "${feature.title || index + 1}" ke atas`}
-                            title="Naik"
-                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                          >
-                            <ArrowUp className="h-3.5 w-3.5" />
-                            <span>Naik</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => moveFeature(index, 'down')}
-                            disabled={index === features.length - 1}
-                            aria-label={`Pindahkan keunggulan "${feature.title || index + 1}" ke bawah`}
-                            title="Turun"
-                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                          >
-                            <ArrowDown className="h-3.5 w-3.5" />
-                            <span>Turun</span>
-                          </button>
-                          <button type="button" onClick={() => openFeatureForm(index)}
-                            aria-label={`Edit keunggulan "${feature.title || index + 1}"`}
-                            className="text-primary hover:text-primary-dark"><Edit className="h-4 w-4" /></button>
-                          <button type="button" onClick={() => deleteFeature(index)}
-                            aria-label={`Hapus keunggulan "${feature.title || index + 1}"`}
-                            className="text-red-600 hover:text-red-800"><Trash2 className="h-4 w-4" /></button>
-                        </div>
-                      </div>
+            {unmappedFieldErrors.length > 0 && (
+              <div
+                role="alert"
+                className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3"
+              >
+                <AlertCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
+                <div className="text-sm text-red-700 space-y-1">
+                  <p className="font-medium">Beberapa pengaturan gagal divalidasi:</p>
+                  <ul className="list-disc pl-5 space-y-0.5">
+                    {unmappedFieldErrors.map((item, index) => (
+                      <li key={`${item.key}-${index}`}>{item.message}</li>
                     ))}
-                  </div>
-                )}
-              </section>
-
-              {/* Transport CTA Section */}
-              <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-semibold text-gray-800">Call to Action</h2>
+                  </ul>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Judul</label>
-                    <input
-                      type="text"
-                      value={ctaTitle}
-                      onChange={(e) => {
-                        setCtaTitle(e.target.value);
-                        clearFieldError('home.transport_cta.title');
-                      }}
-                      className={getFieldClassName(Boolean(fieldErrors['home.transport_cta.title']))}
-                    />
-                    {renderFieldErrors(fieldErrors['home.transport_cta.title'])}
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Teks Tombol</label>
-                    <input
-                      type="text"
-                      value={ctaButtonText}
-                      onChange={(e) => {
-                        setCtaButtonText(e.target.value);
-                        clearFieldError('home.transport_cta.button_text');
-                      }}
-                      className={getFieldClassName(Boolean(fieldErrors['home.transport_cta.button_text']))}
-                    />
-                    {renderFieldErrors(fieldErrors['home.transport_cta.button_text'])}
-                  </div>
-                  <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Tautan Tombol</label>
-                    <select
-                      value={ctaButtonLink}
-                      onChange={(e) => {
-                        setCtaButtonLink(e.target.value);
-                        clearFieldError('home.transport_cta.button_link');
-                      }}
-                      className={getFieldClassName(Boolean(fieldErrors['home.transport_cta.button_link']))}
-                    >
-                      <option value="">Tanpa tautan</option>
-                      {PAGE_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                      ))}
-                    </select>
-                    {renderFieldErrors(fieldErrors['home.transport_cta.button_link'])}
-                  </div>
-                  <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Isi</label>
-                    <textarea
-                      value={ctaBody}
-                      onChange={(e) => {
-                        setCtaBody(e.target.value);
-                        clearFieldError('home.transport_cta.body');
-                      }}
-                      rows={4}
-                      className={getFieldClassName(Boolean(fieldErrors['home.transport_cta.body']))}
-                    />
-                    {renderFieldErrors(fieldErrors['home.transport_cta.body'])}
-                  </div>
-                </div>
-                <SiteImageUploadField
-                  label="Gambar"
-                  previewSrc={ctaImagePreview}
-                  previewAlt="Pratinjau CTA"
-                  file={ctaImageFile}
-                  inputRef={ctaImageInputRef}
-                  onChange={(e) => handleImageFileChange('cta', e)}
-                  onCancel={() => handleCancelImageChange('cta')}
-                  errors={fieldErrors['home.transport_cta.image']}
-                  extraHint="Gambar CTA hanya ditampilkan pada layar tablet dan desktop (disembunyikan di layar mobile)."
-                />
-              </section>
-
-              {/* Home Section Titles */}
-              <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
-                <h2 className="text-lg font-semibold text-gray-800">Judul Bagian Beranda</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {HOME_SECTION_TITLE_FIELDS.map(({ key, fieldKey, label }) => (
-                    <div key={key}>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-                      <input
-                        type="text"
-                        value={sectionTitles[key]}
-                        onChange={(e) => updateSectionTitle(key, e.target.value)}
-                        placeholder={DEFAULT_HOME_SECTION_TITLES[key]}
-                        className={getFieldClassName(Boolean(fieldErrors[fieldKey]))}
-                      />
-                      {renderFieldErrors(fieldErrors[fieldKey])}
-                    </div>
-                  ))}
-                </div>
-              </section>
-            </>
-          ) : (
-            <>
-              {/* Footer Brand */}
-              <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
-                <h2 className="text-lg font-semibold text-gray-800">Brand Footer</h2>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Nama Brand</label>
-                  <input
-                    type="text"
-                    value={brandText}
-                    onChange={(e) => {
-                      setBrandText(e.target.value);
-                      clearFieldError('footer.brand.brand_text');
-                    }}
-                    className={getFieldClassName(Boolean(fieldErrors['footer.brand.brand_text']))}
-                  />
-                  {renderFieldErrors(fieldErrors['footer.brand.brand_text'])}
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Tagline</label>
-                  <textarea
-                    value={brandTagline}
-                    onChange={(e) => {
-                      setBrandTagline(e.target.value);
-                      clearFieldError('footer.brand.tagline');
-                    }}
-                    rows={3}
-                    className={getFieldClassName(Boolean(fieldErrors['footer.brand.tagline']))}
-                  />
-                  {renderFieldErrors(fieldErrors['footer.brand.tagline'])}
-                </div>
-              </section>
-
-              {/* Contact */}
-              <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
-                <h2 className="text-lg font-semibold text-gray-800">Kontak</h2>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Alamat</label>
-                  <textarea
-                    value={contactAddress}
-                    onChange={(e) => {
-                      setContactAddress(e.target.value);
-                      clearFieldError('footer.contact.address');
-                    }}
-                    rows={2}
-                    className={getFieldClassName(Boolean(fieldErrors['footer.contact.address']))}
-                  />
-                  {renderFieldErrors(fieldErrors['footer.contact.address'])}
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Telepon</label>
-                    <input
-                      type="text"
-                      value={contactPhone}
-                      onChange={(e) => {
-                        setContactPhone(e.target.value);
-                        clearFieldError('footer.contact.phone');
-                      }}
-                      className={getFieldClassName(Boolean(fieldErrors['footer.contact.phone']))}
-                    />
-                    {renderFieldErrors(fieldErrors['footer.contact.phone'])}
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                    <input
-                      type="email"
-                      value={contactEmail}
-                      onChange={(e) => {
-                        setContactEmail(e.target.value);
-                        clearFieldError('footer.contact.email');
-                      }}
-                      className={getFieldClassName(Boolean(fieldErrors['footer.contact.email']))}
-                    />
-                    {renderFieldErrors(fieldErrors['footer.contact.email'])}
-                  </div>
-                </div>
-              </section>
-            </>
-          )}
-
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <p className="text-xs text-gray-500">
-              Tombol ini menyimpan pengaturan Beranda, Brand Footer, dan Kontak Footer.
-            </p>
-            <button type="submit" disabled={isSaving}
-              className="inline-flex items-center justify-center bg-primary hover:bg-primary-dark text-white font-medium px-6 py-2 rounded-md transition-colors duration-200 disabled:opacity-60 disabled:cursor-not-allowed">
-              <Save className="h-4 w-4 mr-2" />
-              {isSaving ? 'Menyimpan...' : 'Simpan Pengaturan'}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {activeTab === 'footer' && (
-        <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-semibold text-gray-800">Media Sosial Footer</h2>
-                <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full">
-                  Tersimpan langsung
-                </span>
               </div>
-              <p className="text-xs text-gray-500 mt-1">
-                Penambahan, pengubahan, dan penghapusan tautan media sosial langsung tersimpan ke server tanpa perlu menekan "Simpan Pengaturan".
+            )}
+
+            {activeTab === 'home' ? (
+              <>
+                {/* Hero Section */}
+                <section className="bg-white rounded-lg shadow-sm p-6 space-y-6">
+                  <h2 className="text-lg font-semibold text-gray-800">Hero Beranda</h2>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="settings-hero-title" className="block text-sm font-medium text-gray-700 mb-1">Judul Hero</label>
+                      <input
+                        id="settings-hero-title"
+                        type="text"
+                        value={heroTitle}
+                        onChange={(e) => {
+                          setHeroTitle(e.target.value);
+                          clearFieldError('home.hero.title');
+                        }}
+                        className={getFieldClassName(Boolean(fieldErrors['home.hero.title']))}
+                      />
+                      {renderFieldErrors(fieldErrors['home.hero.title'])}
+                    </div>
+                    <div>
+                      <label htmlFor="settings-hero-subtitle" className="block text-sm font-medium text-gray-700 mb-1">Subjudul</label>
+                      <input
+                        id="settings-hero-subtitle"
+                        type="text"
+                        value={heroSubtitle}
+                        onChange={(e) => {
+                          setHeroSubtitle(e.target.value);
+                          clearFieldError('home.hero.subtitle');
+                        }}
+                        className={getFieldClassName(Boolean(fieldErrors['home.hero.subtitle']))}
+                      />
+                      {renderFieldErrors(fieldErrors['home.hero.subtitle'])}
+                    </div>
+                    <div>
+                      <label htmlFor="settings-hero-button-text" className="block text-sm font-medium text-gray-700 mb-1">Teks Tombol</label>
+                      <input
+                        id="settings-hero-button-text"
+                        type="text"
+                        value={heroButtonText}
+                        onChange={(e) => {
+                          setHeroButtonText(e.target.value);
+                          clearFieldError('home.hero.button_text');
+                        }}
+                        className={getFieldClassName(Boolean(fieldErrors['home.hero.button_text']))}
+                      />
+                      {renderFieldErrors(fieldErrors['home.hero.button_text'])}
+                    </div>
+                    <div>
+                      <label htmlFor="settings-hero-button-link" className="block text-sm font-medium text-gray-700 mb-1">Tautan Tombol</label>
+                      <select
+                        id="settings-hero-button-link"
+                        value={heroButtonLink}
+                        onChange={(e) => {
+                          setHeroButtonLink(e.target.value);
+                          clearFieldError('home.hero.button_link');
+                        }}
+                        className={getFieldClassName(Boolean(fieldErrors['home.hero.button_link']))}
+                      >
+                        <option value="">Tanpa tautan</option>
+                        {PAGE_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
+                      {renderFieldErrors(fieldErrors['home.hero.button_link'])}
+                    </div>
+                  </div>
+
+                  <SiteImageUploadField
+                    label="Gambar Hero"
+                    previewSrc={heroImagePreview}
+                    previewAlt="Pratinjau hero"
+                    file={heroImageFile}
+                    inputRef={heroImageInputRef}
+                    onChange={(e) => handleImageFileChange('hero', e)}
+                    onCancel={() => handleCancelImageChange('hero')}
+                    errors={fieldErrors['home.hero.image']}
+                  />
+                </section>
+
+                {/* Intro Section */}
+                <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
+                  <h2 className="text-lg font-semibold text-gray-800">Tentang (Intro)</h2>
+                  <div>
+                    <label htmlFor="settings-intro-title" className="block text-sm font-medium text-gray-700 mb-1">Judul</label>
+                    <input
+                      id="settings-intro-title"
+                      type="text"
+                      value={introTitle}
+                      onChange={(e) => {
+                        setIntroTitle(e.target.value);
+                        clearFieldError('home.intro.title');
+                      }}
+                      className={getFieldClassName(Boolean(fieldErrors['home.intro.title']))}
+                    />
+                    {renderFieldErrors(fieldErrors['home.intro.title'])}
+                  </div>
+                  <div>
+                    <label htmlFor="settings-intro-body" className="block text-sm font-medium text-gray-700 mb-1">Isi</label>
+                    <textarea
+                      id="settings-intro-body"
+                      value={introBody}
+                      onChange={(e) => {
+                        setIntroBody(e.target.value);
+                        clearFieldError('home.intro.body');
+                      }}
+                      rows={5}
+                      className={getFieldClassName(Boolean(fieldErrors['home.intro.body']))}
+                    />
+                    {renderFieldErrors(fieldErrors['home.intro.body'])}
+                  </div>
+                  <SiteImageUploadField
+                    label="Gambar Pendukung"
+                    previewSrc={introImagePreview}
+                    previewAlt="Pratinjau intro"
+                    file={introImageFile}
+                    inputRef={introImageInputRef}
+                    onChange={(e) => handleImageFileChange('intro', e)}
+                    onCancel={() => handleCancelImageChange('intro')}
+                    errors={fieldErrors['home.intro.image']}
+                  />
+                </section>
+
+                {/* Features Section - CRUD */}
+                <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <h2 className="text-lg font-semibold text-gray-800">Keunggulan Temajuk</h2>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        Perubahan pada daftar keunggulan disimpan sebagai draf hingga Anda menekan "Simpan Pengaturan".
+                      </p>
+                    </div>
+                    <button type="button" onClick={() => openFeatureForm(null)}
+                      className="inline-flex items-center shrink-0 bg-primary hover:bg-primary-dark text-white px-3 py-1.5 text-sm rounded-md transition-colors">
+                      <Plus className="h-4 w-4 mr-1" /> Tambah Keunggulan
+                    </button>
+                  </div>
+                  <div>
+                    <label htmlFor="settings-section-title-features" className="block text-sm font-medium text-gray-700 mb-1">Judul Bagian</label>
+                    <input
+                      id="settings-section-title-features"
+                      type="text"
+                      value={sectionTitles.features}
+                      onChange={(e) => updateSectionTitle('features', e.target.value)}
+                      placeholder={DEFAULT_HOME_SECTION_TITLES.features}
+                      className={getFieldClassName(Boolean(fieldErrors['home.section_titles.features']))}
+                    />
+                    {renderFieldErrors(fieldErrors['home.section_titles.features'])}
+                  </div>
+
+                  {features.length === 0 ? (
+                    <p className="text-gray-500 text-center py-4">Belum ada keunggulan. Klik "Tambah Keunggulan" untuk menambahkan.</p>
+                  ) : (
+                    <div className="divide-y divide-gray-200">
+                      {features.map((feature, index) => (
+                        <div key={index} className="flex items-start gap-4 py-3">
+                          <div className="flex-1">
+                            <p className="font-medium text-gray-800">{feature.title}</p>
+                            <p className="text-sm text-gray-600 line-clamp-2">{feature.body}</p>
+                            {(() => {
+                              const iconName = feature.icon ?? '';
+                              const iconLabel = getFeatureIconLabel(iconName);
+                              const BadgeIcon = iconName ? ICON_COMPONENTS[iconName] : undefined;
+                              if (BadgeIcon) {
+                                return (
+                                  <span className="inline-flex items-center gap-1 mt-1 text-xs bg-gray-100 px-2 py-0.5 rounded">
+                                    <BadgeIcon className="h-3 w-3" /> {iconLabel}
+                                  </span>
+                                );
+                              }
+                              return iconName ? (
+                                <span className="inline-block mt-1 text-xs bg-gray-100 px-2 py-0.5 rounded">{iconLabel}</span>
+                              ) : null;
+                            })()}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => moveFeature(index, 'up')}
+                              disabled={index === 0}
+                              aria-label={`Pindahkan keunggulan "${feature.title || index + 1}" ke atas`}
+                              title="Naik"
+                              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" />
+                              <span>Naik</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moveFeature(index, 'down')}
+                              disabled={index === features.length - 1}
+                              aria-label={`Pindahkan keunggulan "${feature.title || index + 1}" ke bawah`}
+                              title="Turun"
+                              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" />
+                              <span>Turun</span>
+                            </button>
+                            <button type="button" onClick={() => openFeatureForm(index)}
+                              aria-label={`Edit keunggulan "${feature.title || index + 1}"`}
+                              className="text-primary hover:text-primary-dark"><Edit className="h-4 w-4" /></button>
+                            <button type="button" onClick={() => deleteFeature(index)}
+                              aria-label={`Hapus keunggulan "${feature.title || index + 1}"`}
+                              className="text-red-600 hover:text-red-800"><Trash2 className="h-4 w-4" /></button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                {/* Transport CTA Section */}
+                <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-lg font-semibold text-gray-800">Call to Action</h2>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="settings-cta-title" className="block text-sm font-medium text-gray-700 mb-1">Judul</label>
+                      <input
+                        id="settings-cta-title"
+                        type="text"
+                        value={ctaTitle}
+                        onChange={(e) => {
+                          setCtaTitle(e.target.value);
+                          clearFieldError('home.transport_cta.title');
+                        }}
+                        className={getFieldClassName(Boolean(fieldErrors['home.transport_cta.title']))}
+                      />
+                      {renderFieldErrors(fieldErrors['home.transport_cta.title'])}
+                    </div>
+                    <div>
+                      <label htmlFor="settings-cta-button-text" className="block text-sm font-medium text-gray-700 mb-1">Teks Tombol</label>
+                      <input
+                        id="settings-cta-button-text"
+                        type="text"
+                        value={ctaButtonText}
+                        onChange={(e) => {
+                          setCtaButtonText(e.target.value);
+                          clearFieldError('home.transport_cta.button_text');
+                        }}
+                        className={getFieldClassName(Boolean(fieldErrors['home.transport_cta.button_text']))}
+                      />
+                      {renderFieldErrors(fieldErrors['home.transport_cta.button_text'])}
+                    </div>
+                    <div className="md:col-span-2">
+                      <label htmlFor="settings-cta-button-link" className="block text-sm font-medium text-gray-700 mb-1">Tautan Tombol</label>
+                      <select
+                        id="settings-cta-button-link"
+                        value={ctaButtonLink}
+                        onChange={(e) => {
+                          setCtaButtonLink(e.target.value);
+                          clearFieldError('home.transport_cta.button_link');
+                        }}
+                        className={getFieldClassName(Boolean(fieldErrors['home.transport_cta.button_link']))}
+                      >
+                        <option value="">Tanpa tautan</option>
+                        {PAGE_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
+                      {renderFieldErrors(fieldErrors['home.transport_cta.button_link'])}
+                    </div>
+                    <div className="md:col-span-2">
+                      <label htmlFor="settings-cta-body" className="block text-sm font-medium text-gray-700 mb-1">Isi</label>
+                      <textarea
+                        id="settings-cta-body"
+                        value={ctaBody}
+                        onChange={(e) => {
+                          setCtaBody(e.target.value);
+                          clearFieldError('home.transport_cta.body');
+                        }}
+                        rows={4}
+                        className={getFieldClassName(Boolean(fieldErrors['home.transport_cta.body']))}
+                      />
+                      {renderFieldErrors(fieldErrors['home.transport_cta.body'])}
+                    </div>
+                  </div>
+                  <SiteImageUploadField
+                    label="Gambar"
+                    accessibleLabel="Gambar CTA"
+                    previewSrc={ctaImagePreview}
+                    previewAlt="Pratinjau CTA"
+                    file={ctaImageFile}
+                    inputRef={ctaImageInputRef}
+                    onChange={(e) => handleImageFileChange('cta', e)}
+                    onCancel={() => handleCancelImageChange('cta')}
+                    errors={fieldErrors['home.transport_cta.image']}
+                    extraHint="Gambar CTA hanya ditampilkan pada layar tablet dan desktop (disembunyikan di layar mobile)."
+                  />
+                </section>
+
+                {/* Home Section Titles */}
+                <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
+                  <h2 className="text-lg font-semibold text-gray-800">Judul Bagian Beranda</h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {HOME_SECTION_TITLE_FIELDS.map(({ key, fieldKey, label }) => {
+                      const fieldId = `settings-section-title-${key}`;
+                      return (
+                        <div key={key}>
+                          <label htmlFor={fieldId} className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+                          <input
+                            id={fieldId}
+                            type="text"
+                            value={sectionTitles[key]}
+                            onChange={(e) => updateSectionTitle(key, e.target.value)}
+                            placeholder={DEFAULT_HOME_SECTION_TITLES[key]}
+                            className={getFieldClassName(Boolean(fieldErrors[fieldKey]))}
+                          />
+                          {renderFieldErrors(fieldErrors[fieldKey])}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              </>
+            ) : (
+              <>
+                {/* Footer Brand */}
+                <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
+                  <h2 className="text-lg font-semibold text-gray-800">Brand Footer</h2>
+                  <div>
+                    <label htmlFor="settings-footer-brand-text" className="block text-sm font-medium text-gray-700 mb-1">Nama Brand</label>
+                    <input
+                      id="settings-footer-brand-text"
+                      type="text"
+                      value={brandText}
+                      onChange={(e) => {
+                        setBrandText(e.target.value);
+                        clearFieldError('footer.brand.brand_text');
+                      }}
+                      className={getFieldClassName(Boolean(fieldErrors['footer.brand.brand_text']))}
+                    />
+                    {renderFieldErrors(fieldErrors['footer.brand.brand_text'])}
+                  </div>
+                  <div>
+                    <label htmlFor="settings-footer-brand-tagline" className="block text-sm font-medium text-gray-700 mb-1">Tagline</label>
+                    <textarea
+                      id="settings-footer-brand-tagline"
+                      value={brandTagline}
+                      onChange={(e) => {
+                        setBrandTagline(e.target.value);
+                        clearFieldError('footer.brand.tagline');
+                      }}
+                      rows={3}
+                      className={getFieldClassName(Boolean(fieldErrors['footer.brand.tagline']))}
+                    />
+                    {renderFieldErrors(fieldErrors['footer.brand.tagline'])}
+                  </div>
+                </section>
+
+                {/* Contact */}
+                <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
+                  <h2 className="text-lg font-semibold text-gray-800">Kontak</h2>
+                  <div>
+                    <label htmlFor="settings-footer-contact-address" className="block text-sm font-medium text-gray-700 mb-1">Alamat</label>
+                    <textarea
+                      id="settings-footer-contact-address"
+                      value={contactAddress}
+                      onChange={(e) => {
+                        setContactAddress(e.target.value);
+                        clearFieldError('footer.contact.address');
+                      }}
+                      rows={2}
+                      className={getFieldClassName(Boolean(fieldErrors['footer.contact.address']))}
+                    />
+                    {renderFieldErrors(fieldErrors['footer.contact.address'])}
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="settings-footer-contact-phone" className="block text-sm font-medium text-gray-700 mb-1">Telepon</label>
+                      <input
+                        id="settings-footer-contact-phone"
+                        type="text"
+                        value={contactPhone}
+                        onChange={(e) => {
+                          setContactPhone(e.target.value);
+                          clearFieldError('footer.contact.phone');
+                        }}
+                        className={getFieldClassName(Boolean(fieldErrors['footer.contact.phone']))}
+                      />
+                      {renderFieldErrors(fieldErrors['footer.contact.phone'])}
+                    </div>
+                    <div>
+                      <label htmlFor="settings-footer-contact-email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                      <input
+                        id="settings-footer-contact-email"
+                        type="email"
+                        value={contactEmail}
+                        onChange={(e) => {
+                          setContactEmail(e.target.value);
+                          clearFieldError('footer.contact.email');
+                        }}
+                        className={getFieldClassName(Boolean(fieldErrors['footer.contact.email']))}
+                      />
+                      {renderFieldErrors(fieldErrors['footer.contact.email'])}
+                    </div>
+                  </div>
+                </section>
+              </>
+            )}
+
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <p className="text-xs text-gray-500">
+                Tombol ini menyimpan pengaturan Beranda, Brand Footer, dan Kontak Footer.
               </p>
+              <button type="submit" disabled={isSaving}
+                className="inline-flex items-center justify-center bg-primary hover:bg-primary-dark text-white font-medium px-6 py-2 rounded-md transition-colors duration-200 disabled:opacity-60 disabled:cursor-not-allowed">
+                <Save className="h-4 w-4 mr-2" />
+                {isSaving ? 'Menyimpan...' : 'Simpan Pengaturan'}
+              </button>
             </div>
-            <button type="button" onClick={() => openSocialForm(null)}
-              className="inline-flex items-center shrink-0 bg-primary hover:bg-primary-dark text-white px-3 py-1.5 text-sm rounded-md transition-colors">
-              <Plus className="h-4 w-4 mr-1" /> Tambah Tautan
-            </button>
-          </div>
+          </form>
+        )}
 
-          {socialsError && (
-            <div className="bg-red-50 border border-red-200 rounded-md p-4 flex items-center">
-              <svg className="h-5 w-5 text-red-600 mr-2 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span className="text-red-700 text-sm">{socialsError}</span>
+        {activeTab === 'footer' && (
+          <section className="bg-white rounded-lg shadow-sm p-6 space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-gray-800">Media Sosial Footer</h2>
+                  <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full">
+                    Tersimpan langsung
+                  </span>
+                </div>
+                <p className="text-xs text-gray-500 mt-1">
+                  Penambahan, pengubahan, dan penghapusan tautan media sosial langsung tersimpan ke server tanpa perlu menekan "Simpan Pengaturan".
+                </p>
+              </div>
+              <button type="button" onClick={() => openSocialForm(null)}
+                className="inline-flex items-center shrink-0 bg-primary hover:bg-primary-dark text-white px-3 py-1.5 text-sm rounded-md transition-colors">
+                <Plus className="h-4 w-4 mr-1" /> Tambah Tautan
+              </button>
             </div>
-          )}
 
-          {isLoadingSocials ? (
-            <p className="text-gray-500 text-center py-4">Memuat media sosial...</p>
-          ) : socials.length === 0 ? (
-            <p className="text-gray-500 text-center py-4">Belum ada tautan media sosial.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Platform</th>
-                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Label</th>
-                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">URL</th>
-                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Urutan</th>
-                    <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {socials.map((s) => (
-                    <tr key={s.id}>
-                      <td className="px-3 py-2 text-sm font-medium text-gray-800">
-                        {getSocialPlatformLabel(s.platform)}
-                      </td>
-                      <td className="px-3 py-2 text-sm text-gray-700">{s.label || '-'}</td>
-                      <td className="px-3 py-2 text-sm text-gray-700 max-w-[200px] truncate">
-                        <SocialUrlCell url={s.url} />
-                      </td>
-                      <td className="px-3 py-2 text-sm text-gray-700">{s.order}</td>
-                      <td className="px-3 py-2 text-sm text-right">
-                        <button type="button" onClick={() => openSocialForm(s)}
-                          className="text-primary hover:text-primary-dark mr-2"><Edit className="h-4 w-4 inline" /> Edit</button>
-                        <button type="button" onClick={() => handleSocialDelete(s.id)}
-                          className="text-red-600 hover:text-red-800"><Trash2 className="h-4 w-4 inline" /> Hapus</button>
-                      </td>
+            {socialsError && (
+              <div className="bg-red-50 border border-red-200 rounded-md p-4 flex items-center">
+                <svg className="h-5 w-5 text-red-600 mr-2 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span className="text-red-700 text-sm">{socialsError}</span>
+              </div>
+            )}
+
+            {isLoadingSocials ? (
+              <p className="text-gray-500 text-center py-4">Memuat media sosial...</p>
+            ) : socials.length === 0 ? (
+              <p className="text-gray-500 text-center py-4">Belum ada tautan media sosial.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Platform</th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Label</th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">URL</th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Urutan</th>
+                      <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">Aksi</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
+                  </thead>
+                  <tbody className="divide-y divide-gray-200">
+                    {socials.map((s) => (
+                      <tr key={s.id}>
+                        <td className="px-3 py-2 text-sm font-medium text-gray-800">
+                          {getSocialPlatformLabel(s.platform)}
+                        </td>
+                        <td className="px-3 py-2 text-sm text-gray-700">{s.label || '-'}</td>
+                        <td className="px-3 py-2 text-sm text-gray-700 max-w-[200px] truncate">
+                          <SocialUrlCell url={s.url} />
+                        </td>
+                        <td className="px-3 py-2 text-sm text-gray-700">{s.order}</td>
+                        <td className="px-3 py-2 text-sm text-right">
+                          <button type="button" onClick={() => openSocialForm(s)}
+                            className="text-primary hover:text-primary-dark mr-2"><Edit className="h-4 w-4 inline" /> Edit</button>
+                          <button type="button" onClick={() => handleSocialDelete(s.id)}
+                            className="text-red-600 hover:text-red-800"><Trash2 className="h-4 w-4 inline" /> Hapus</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+
+      {SITE_SETTINGS_TABS.filter((tab) => tab !== activeTab).map((tab) => (
+        <div
+          key={tab}
+          id={`settings-panel-${tab}`}
+          role="tabpanel"
+          aria-labelledby={`settings-tab-${tab}`}
+          hidden
+        />
+      ))}
 
       {/* Feature Form Modal */}
       {isFeatureFormOpen && (
@@ -1392,24 +1477,39 @@ const SiteSettingsPage: React.FC = () => {
                 <X className="h-5 w-5 text-gray-400 hover:text-gray-600" />
               </button>
             </div>
-            <div className="px-6 py-5 space-y-4">
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                saveFeature();
+              }}
+              className="px-6 py-5 space-y-4"
+            >
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Judul</label>
-                <input ref={featureTitleInputRef} type="text" value={featureForm.title}
+                <label htmlFor="feature-title" className="block text-sm font-medium text-gray-700 mb-1">Judul</label>
+                <input
+                  id="feature-title"
+                  ref={featureTitleInputRef}
+                  type="text"
+                  value={featureForm.title}
                   onChange={(e) => setFeatureForm({ ...featureForm, title: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+                />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Deskripsi</label>
-                <textarea value={featureForm.body}
-                  onChange={(e) => setFeatureForm({ ...featureForm, body: e.target.value })} rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent" />
+                <label htmlFor="feature-body" className="block text-sm font-medium text-gray-700 mb-1">Deskripsi</label>
+                <textarea
+                  id="feature-body"
+                  value={featureForm.body}
+                  onChange={(e) => setFeatureForm({ ...featureForm, body: e.target.value })}
+                  rows={3}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+                />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <p id="feature-icon-label" className="block text-sm font-medium text-gray-700 mb-2">
                   Ikon: <span className="font-normal text-gray-600">{getFeatureIconLabel(featureForm.icon)}</span>
-                </label>
-                <div className="grid grid-cols-7 gap-2">
+                </p>
+                <div role="group" aria-labelledby="feature-icon-label" className="grid grid-cols-7 gap-2">
                   {FEATURE_ICONS.map((iconName) => {
                     const Icon = ICON_COMPONENTS[iconName];
                     const iconLabel = getFeatureIconLabel(iconName);
@@ -1419,6 +1519,7 @@ const SiteSettingsPage: React.FC = () => {
                         key={iconName}
                         type="button"
                         onClick={() => setFeatureForm({ ...featureForm, icon: iconName })}
+                        aria-pressed={isSelected}
                         className={`flex items-center justify-center p-3 rounded-lg border-2 transition-all ${
                           isSelected
                             ? 'border-primary bg-primary/10 text-primary'
@@ -1427,7 +1528,7 @@ const SiteSettingsPage: React.FC = () => {
                         title={iconLabel}
                         aria-label={iconLabel}
                       >
-                        {Icon ? <Icon className="h-5 w-5" /> : <span className="text-xs">{iconLabel}</span>}
+                        {Icon ? <Icon className="h-5 w-5" aria-hidden="true" /> : <span className="text-xs">{iconLabel}</span>}
                       </button>
                     );
                   })}
@@ -1436,10 +1537,10 @@ const SiteSettingsPage: React.FC = () => {
               <div className="flex justify-end gap-3">
                 <button type="button" onClick={closeFeatureForm}
                   className="px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50">Batal</button>
-                <button type="button" onClick={saveFeature}
+                <button type="submit"
                   className="px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-md">Simpan ke Draf</button>
               </div>
-            </div>
+            </form>
           </div>
         </div>
       )}
@@ -1475,8 +1576,9 @@ const SiteSettingsPage: React.FC = () => {
                 </div>
               )}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Platform</label>
+                <label htmlFor="social-platform" className="block text-sm font-medium text-gray-700 mb-1">Platform</label>
                 <select
+                  id="social-platform"
                   ref={socialPlatformSelectRef}
                   value={socialForm.platform}
                   onChange={(e) => {
@@ -1492,8 +1594,9 @@ const SiteSettingsPage: React.FC = () => {
                 {renderFieldErrors(socialFieldErrors.platform)}
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Label (opsional)</label>
+                <label htmlFor="social-label" className="block text-sm font-medium text-gray-700 mb-1">Label (opsional)</label>
                 <input
+                  id="social-label"
                   type="text"
                   value={socialForm.label}
                   onChange={(e) => {
@@ -1506,8 +1609,9 @@ const SiteSettingsPage: React.FC = () => {
                 {renderFieldErrors(socialFieldErrors.label)}
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">URL</label>
+                <label htmlFor="social-url" className="block text-sm font-medium text-gray-700 mb-1">URL</label>
                 <input
+                  id="social-url"
                   type="url"
                   value={socialForm.url}
                   onChange={(e) => {
@@ -1520,8 +1624,9 @@ const SiteSettingsPage: React.FC = () => {
                 {renderFieldErrors(socialFieldErrors.url)}
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Urutan</label>
+                <label htmlFor="social-order" className="block text-sm font-medium text-gray-700 mb-1">Urutan</label>
                 <input
+                  id="social-order"
                   type="number"
                   min="0"
                   value={socialForm.order}
