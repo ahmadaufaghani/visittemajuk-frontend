@@ -1,9 +1,13 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ApiError } from '../lib/api';
-import { changePasswordRequest, type ChangePasswordPayload } from '../services/authApi';
+import {
+  changePasswordRequest,
+  type AuthPayload,
+  type ChangePasswordPayload,
+} from '../services/authApi';
 
 interface UseChangePasswordResult {
-  changePassword: (payload: ChangePasswordPayload) => Promise<boolean>;
+  changePassword: (payload: ChangePasswordPayload) => Promise<AuthPayload | null>;
   isSubmitting: boolean;
   errorMessage: string | null;
   fieldErrors: Record<string, string[]>;
@@ -14,34 +18,41 @@ export function useChangePassword(token: string | null): UseChangePasswordResult
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  // Set synchronously, so a second call in the same tick (a double click on
+  // Simpan) sees it before React re-renders with isSubmitting.
+  const inFlightRef = useRef(false);
 
   const reset = useCallback(() => {
     setErrorMessage(null);
     setFieldErrors({});
   }, []);
 
-  const changePassword = async (payload: ChangePasswordPayload): Promise<boolean> => {
+  const changePassword = async (payload: ChangePasswordPayload): Promise<AuthPayload | null> => {
+    if (inFlightRef.current) {
+      return null;
+    }
     if (!token) {
       setErrorMessage('Sesi admin tidak valid.');
-      return false;
+      return null;
     }
 
+    inFlightRef.current = true;
     setIsSubmitting(true);
     setErrorMessage(null);
     setFieldErrors({});
 
     try {
-      await changePasswordRequest(payload, token);
-      return true;
+      return await changePasswordRequest(payload, token);
     } catch (caught) {
       if (caught instanceof ApiError) {
         setErrorMessage(caught.message);
         setFieldErrors(caught.errors ?? {});
-        return false;
+        return null;
       }
       setErrorMessage('Password belum dapat diperbarui.');
-      return false;
+      return null;
     } finally {
+      inFlightRef.current = false;
       setIsSubmitting(false);
     }
   };

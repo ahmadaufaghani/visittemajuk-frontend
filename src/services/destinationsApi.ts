@@ -78,7 +78,7 @@ export async function getAdminDestinations(
 }
 
 export async function getDestination(id: string): Promise<Destination> {
-  const response = await apiRequest<Destination>(`/destinations/${id}`);
+  const response = await apiRequest<Destination>(`/destinations/${encodeURIComponent(id)}`);
 
   return response.data;
 }
@@ -143,7 +143,7 @@ export async function updateDestination(
 ): Promise<Destination> {
   const formData = buildDestinationFormData(payload);
 
-  const response = await apiRequest<Destination>(`/admin/destinations/${id}`, {
+  const response = await apiRequest<Destination>(`/admin/destinations/${encodeURIComponent(id)}`, {
     method: 'POST',
     token,
     body: formData,
@@ -153,7 +153,7 @@ export async function updateDestination(
 }
 
 export async function deleteDestination(id: string, token: string): Promise<void> {
-  await apiRequest<null>(`/admin/destinations/${id}`, {
+  await apiRequest<null>(`/admin/destinations/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     token,
   });
@@ -168,7 +168,7 @@ export async function uploadDestinationGallery(
   formData.append('image', image);
 
   const response = await apiRequest<DestinationGalleryImage>(
-    `/admin/destinations/${destinationSlug}/galleries`,
+    `/admin/destinations/${encodeURIComponent(destinationSlug)}/galleries`,
     {
       method: 'POST',
       token,

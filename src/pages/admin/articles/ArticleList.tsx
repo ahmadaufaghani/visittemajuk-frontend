@@ -13,6 +13,7 @@ import { ApiError } from '../../../lib/api';
 import dateFormatter from '../../../utils/dateFormatter';
 import { createArticleBanner, deleteArticle, getArticleBanner, updateArticleBanner } from '../../../services/articlesApi';
 import { generateShortDescriptionFromHTML } from '../../../utils/generateShortDescriptionFromHTML';
+import { appendImageFile } from '../../../utils/imageFormField';
 
 const ArticleList: React.FC = () => {
   const [selectedRow, setSelectedRow] = useState<number>(0);
@@ -105,7 +106,7 @@ const ArticleList: React.FC = () => {
       formBody.append("title", title);
       formBody.append("description", description);
       formBody.append("menu",menu);
-      formBody.append("image", image);
+      appendImageFile(formBody, image);
       await updateArticleBanner(id, formBody, user.token as string);
       handleReset();
       setIsLoadingForm(false);

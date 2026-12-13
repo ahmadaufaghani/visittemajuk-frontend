@@ -24,16 +24,12 @@ interface UseTransportationsOptions {
   params?: TransportationListParams;
   token?: string | null;
   enabled?: boolean;
-  allPages?: boolean;
 }
-
-const allPagesPerPage = 50;
 
 export function useTransportation(options: UseTransportationsOptions = {}) {
   const {
     params,
     enabled = true,
-    allPages = false,
   } = options;
   const search = params?.search ?? '';
   const difficulty = params?.difficulty ?? '';
@@ -68,34 +64,7 @@ export function useTransportation(options: UseTransportationsOptions = {}) {
         perPage,
       };
       const fetchTransportations = getTransportations;
-      let result = await fetchTransportations({
-        ...requestParams,
-        page: allPages ? 1 : page,
-        perPage: allPages ? (perPage ?? allPagesPerPage) : perPage,
-      });
-
-      if (allPages) {
-        let currentPage = result.meta.pagination.current_page;
-        const lastPage = result.meta.pagination.last_page;
-        const combinedTransportations = [...result.transportations];
-
-        while (currentPage < lastPage) {
-          currentPage += 1;
-          const nextResult = await fetchTransportations({
-            ...requestParams,
-            page: currentPage,
-            perPage: result.meta.pagination.per_page,
-          });
-
-          combinedTransportations.push(...nextResult.transportations);
-          result = nextResult;
-        }
-
-        result = {
-          transportations: combinedTransportations,
-          meta: result.meta,
-        };
-      }
+      const result = await fetchTransportations(requestParams);
 
       if (activeRequestId !== requestId.current) {
         return;
@@ -112,7 +81,7 @@ export function useTransportation(options: UseTransportationsOptions = {}) {
         setIsLoading(false);
       }
     }
-  }, [allPages, difficulty, enabled, page, perPage, search]);
+  }, [difficulty, enabled, page, perPage, search]);
 
   useEffect(() => {
     void reload();

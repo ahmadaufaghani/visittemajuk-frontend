@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getAdminDestinations, getDestinations } from '../services/destinationsApi';
+import { fetchAllPages } from '../utils/fetchAllPages';
 import type {
   Destination,
   DestinationListMeta,
   DestinationListParams,
+  DestinationListResult,
 } from '../types/destination';
 
 const emptyDestinationListMeta: DestinationListMeta = {
@@ -81,33 +83,29 @@ export function useDestinations(options: UseDestinationsOptions = {}) {
       const fetchDestinations = admin
         ? (params: DestinationListParams) => getAdminDestinations(params, token ?? '')
         : getDestinations;
-      let result = await fetchDestinations({
-        ...requestParams,
-        page: allPages ? 1 : page,
-        perPage: allPages ? (perPage ?? allPagesPerPage) : perPage,
-      });
+      let result: DestinationListResult;
 
       if (allPages) {
-        let currentPage = result.meta.pagination.current_page;
-        const lastPage = result.meta.pagination.last_page;
-        const combinedDestinations = [...result.destinations];
+        const allPagesResult = await fetchAllPages(
+          async (pageNumber, pageSize) => {
+            const pageResult = await fetchDestinations({
+              ...requestParams,
+              page: pageNumber,
+              perPage: pageSize,
+            });
+            return { items: pageResult.destinations, meta: pageResult.meta };
+          },
+          perPage ?? allPagesPerPage,
+          () => activeRequestId === requestId.current,
+        );
 
-        while (currentPage < lastPage) {
-          currentPage += 1;
-          const nextResult = await fetchDestinations({
-            ...requestParams,
-            page: currentPage,
-            perPage: result.meta.pagination.per_page,
-          });
-
-          combinedDestinations.push(...nextResult.destinations);
-          result = nextResult;
+        if (allPagesResult.status === 'stale') {
+          return;
         }
 
-        result = {
-          destinations: combinedDestinations,
-          meta: result.meta,
-        };
+        result = { destinations: allPagesResult.items, meta: allPagesResult.meta };
+      } else {
+        result = await fetchDestinations(requestParams);
       }
 
       if (activeRequestId !== requestId.current) {
@@ -129,6 +127,12 @@ export function useDestinations(options: UseDestinationsOptions = {}) {
 
   useEffect(() => {
     void reload();
+
+    // Unmounting or changing the params makes the running load stale: it finishes, but
+    // requests no further page and sets no state.
+    return () => {
+      requestId.current += 1;
+    };
   }, [reload]);
 
   return {

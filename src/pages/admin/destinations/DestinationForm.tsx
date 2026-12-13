@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../contexts/authContextValue';
 import {
@@ -10,6 +10,9 @@ import {
 import type { DestinationPayload, DestinationGalleryImage } from '../../../types/destination';
 import { storageUrl } from '../../../utils/storageUrl';
 import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
+import { useObjectUrl } from '../../../hooks/useObjectUrl';
+import { ApiError } from '../../../lib/api';
+import { locationMapApiError, locationMapLinkError } from '../../../utils/locationMapUrl';
 import { Save, ArrowLeft, Plus, X, Upload, ImagePlus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -30,7 +33,32 @@ const emptyFormData: DestinationPayload = {
 
 const fallbackCategoryOptions = ['Pantai', 'Monumen', 'Alam', 'Teluk', 'Air Terjun'];
 
+const dynamicListMeta: Record<
+  'facilities' | 'activities' | 'tips',
+  { heading: string; removeLabel: string; placeholder: string }
+> = {
+  facilities: {
+    heading: 'Fasilitas',
+    removeLabel: 'fasilitas',
+    placeholder: 'Nama fasilitas',
+  },
+  activities: {
+    heading: 'Aktivitas',
+    removeLabel: 'aktivitas',
+    placeholder: 'Nama aktivitas',
+  },
+  tips: {
+    heading: 'Tips Kunjungan',
+    removeLabel: 'tips kunjungan',
+    placeholder: 'Tips untuk pengunjung',
+  },
+};
+
 const cleanItems = (items: string[]) => items.map((item) => item.trim()).filter(Boolean);
+
+const revokeObjectUrls = (urls: string[]) => {
+  urls.forEach((url) => URL.revokeObjectURL(url));
+};
 
 const DestinationForm: React.FC = () => {
   const { slug: id } = useParams();
@@ -41,17 +69,23 @@ const DestinationForm: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [locationMapError, setLocationMapError] = useState<string | null>(null);
   const [hasLoadedDestination, setHasLoadedDestination] = useState(!isEdit);
   const [categories, setCategories] = useState<string[]>([]);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  // Image already stored on the server; a newly picked file previews through useObjectUrl instead.
+  const [serverImageUrl, setServerImageUrl] = useState<string | null>(null);
 
   // Gallery states
   const [galleryFiles, setGalleryFiles] = useState<File[]>([]);
   const [galleryPreviews, setGalleryPreviews] = useState<string[]>([]);
   const [existingGalleries, setExistingGalleries] = useState<DestinationGalleryImage[]>([]);
   const [removedGalleryIds, setRemovedGalleryIds] = useState<number[]>([]);
+  // Latest gallery preview URLs, read by the reset and unmount paths so they never revoke from a stale closure.
+  const galleryPreviewsRef = useRef<string[]>([]);
 
   const [formData, setFormData] = useState<DestinationPayload>(emptyFormData);
+  const selectedImageUrl = useObjectUrl(formData.image ?? null);
+  const imagePreview = selectedImageUrl ?? serverImageUrl;
   const handleApiError = useApiErrorHandler();
 
   useEffect(() => {
@@ -75,13 +109,34 @@ const DestinationForm: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    galleryPreviewsRef.current = galleryPreviews;
+  }, [galleryPreviews]);
+
+  useEffect(() => {
+    const latestGalleryPreviewsRef = galleryPreviewsRef;
+
+    return () => {
+      revokeObjectUrls(latestGalleryPreviewsRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
     let isActive = true;
+
+    revokeObjectUrls(galleryPreviewsRef.current);
+    galleryPreviewsRef.current = [];
+    setGalleryFiles([]);
+    setGalleryPreviews([]);
+    setExistingGalleries([]);
+    setRemovedGalleryIds([]);
+    setError(null);
+    setLoadError(null);
+    setLocationMapError(null);
+    setFormData(emptyFormData);
+    setServerImageUrl(null);
 
     if (!isEdit || !id) {
       setIsLoading(false);
-      setFormData(emptyFormData);
-      setImagePreview(null);
-      setLoadError(null);
       setHasLoadedDestination(true);
       return () => {
         isActive = false;
@@ -89,11 +144,7 @@ const DestinationForm: React.FC = () => {
     }
 
     setIsLoading(true);
-    setError(null);
-    setLoadError(null);
     setHasLoadedDestination(false);
-    setFormData(emptyFormData);
-    setImagePreview(null);
 
     getDestination(id)
       .then((destination) => {
@@ -110,12 +161,12 @@ const DestinationForm: React.FC = () => {
           location: destination.location,
           locationMap: destination.locationMap ?? '',
           openHours: destination.openHours,
-          facilities: destination.facilities,
-          activities: destination.activities,
-          tips: destination.tips,
+          facilities: destination.facilities.length > 0 ? destination.facilities : [''],
+          activities: destination.activities.length > 0 ? destination.activities : [''],
+          tips: destination.tips.length > 0 ? destination.tips : [''],
           image: null,
         });
-        setImagePreview(storageUrl(destination.image));
+        setServerImageUrl(storageUrl(destination.image));
         setExistingGalleries(destination.galleries ?? []);
         setHasLoadedDestination(true);
       })
@@ -137,6 +188,9 @@ const DestinationForm: React.FC = () => {
 
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = event.target;
+    if (name === 'locationMap') {
+      setLocationMapError(null);
+    }
     setFormData((prev) => ({
       ...prev,
       [name]: value,
@@ -166,37 +220,37 @@ const DestinationForm: React.FC = () => {
 
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    // Clear the input so picking the same file again still fires onChange.
+    event.target.value = '';
     if (!file) {
       return;
     }
     setFormData((prev) => ({ ...prev, image: file }));
-    setImagePreview(URL.createObjectURL(file));
   };
 
   // Gallery handlers
   const handleGalleryChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (!files || files.length === 0) {
+    // Copy the FileList before clearing the input, which empties it.
+    const newFiles = Array.from(event.target.files ?? []);
+    // Clear the input so a file removed from the gallery can be picked again.
+    event.target.value = '';
+    if (newFiles.length === 0) {
       return;
     }
 
-    const newFiles = Array.from(files);
+    const newPreviews = newFiles.map((file) => URL.createObjectURL(file));
     setGalleryFiles((prev) => [...prev, ...newFiles]);
-
-    // Create previews
-    newFiles.forEach((file) => {
-      const preview = URL.createObjectURL(file);
-      setGalleryPreviews((prev) => [...prev, preview]);
-    });
+    setGalleryPreviews((prev) => [...prev, ...newPreviews]);
   };
 
   const removeGalleryFile = (index: number) => {
+    // Revoke outside the updater: StrictMode runs updaters twice.
+    const removed = galleryPreviews[index];
+    if (removed) {
+      URL.revokeObjectURL(removed);
+    }
     setGalleryFiles((prev) => prev.filter((_, i) => i !== index));
-    setGalleryPreviews((prev) => {
-      // Revoke the URL to prevent memory leaks
-      URL.revokeObjectURL(prev[index]);
-      return prev.filter((_, i) => i !== index);
-    });
+    setGalleryPreviews((prev) => prev.filter((_, i) => i !== index));
   };
 
   const removeExistingGallery = (galleryId: number) => {
@@ -234,6 +288,13 @@ const DestinationForm: React.FC = () => {
       return;
     }
 
+    const mapError = locationMapLinkError(formData.locationMap ?? '');
+    setLocationMapError(mapError);
+    if (mapError) {
+      document.getElementById('locationMap')?.focus();
+      return;
+    }
+
     setIsSaving(true);
     setError(null);
 
@@ -250,6 +311,14 @@ const DestinationForm: React.FC = () => {
     } catch (saveError) {
       handleApiError(saveError);
       setError('Gagal menyimpan destinasi.');
+      const apiMapError =
+        saveError instanceof ApiError && saveError.status === 422
+          ? locationMapApiError(saveError.errors, 'locationMap')
+          : null;
+      if (apiMapError) {
+        setLocationMapError(apiMapError);
+        document.getElementById('locationMap')?.focus();
+      }
     } finally {
       setIsSaving(false);
     }
@@ -266,10 +335,12 @@ const DestinationForm: React.FC = () => {
       <div className="flex items-center justify-between">
         <div className="flex items-center">
           <button
+            type="button"
             onClick={() => navigate('/admin/destinations')}
+            aria-label="Kembali ke daftar destinasi"
             className="mr-4 p-2 text-gray-600 hover:text-gray-800"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
           <h1 className="text-2xl font-bold text-gray-800">
             {isEdit ? 'Edit Destinasi' : 'Tambah Destinasi'}
@@ -306,10 +377,11 @@ const DestinationForm: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="destination-title" className="block text-sm font-medium text-gray-700 mb-2">
                   Nama Destinasi *
                 </label>
                 <input
+                  id="destination-title"
                   type="text"
                   name="title"
                   value={formData.title}
@@ -320,10 +392,11 @@ const DestinationForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="destination-category" className="block text-sm font-medium text-gray-700 mb-2">
                   Kategori *
                 </label>
                 <select
+                  id="destination-category"
                   name="category"
                   value={formData.category}
                   onChange={handleInputChange}
@@ -338,10 +411,11 @@ const DestinationForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="destination-price" className="block text-sm font-medium text-gray-700 mb-2">
                   Harga Tiket *
                 </label>
                 <input
+                  id="destination-price"
                   type="text"
                   name="price"
                   value={formData.price}
@@ -353,10 +427,11 @@ const DestinationForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="destination-open-hours" className="block text-sm font-medium text-gray-700 mb-2">
                   Jam Buka *
                 </label>
                 <input
+                  id="destination-open-hours"
                   type="text"
                   name="openHours"
                   value={formData.openHours}
@@ -369,10 +444,11 @@ const DestinationForm: React.FC = () => {
             </div>
 
             <div className="mt-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="destination-location" className="block text-sm font-medium text-gray-700 mb-2">
                 Alamat *
               </label>
               <textarea
+                id="destination-location"
                 name="location"
                 value={formData.location}
                 onChange={handleInputChange}
@@ -383,24 +459,30 @@ const DestinationForm: React.FC = () => {
             </div>
 
             <div className="mt-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="locationMap" className="block text-sm font-medium text-gray-700 mb-2">
                 Link Google Maps
               </label>
               <input
                 type="url"
+                id="locationMap"
                 name="locationMap"
                 value={formData.locationMap ?? ''}
                 onChange={handleInputChange}
                 placeholder="https://maps.app.goo.gl/..."
-                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+                aria-invalid={locationMapError ? true : undefined}
+                aria-describedby={locationMapError ? 'locationMap-error locationMap-help' : 'locationMap-help'}
+                className={`w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-primary focus:border-transparent ${locationMapError ? 'border-red-600' : 'border-gray-300'}`}
               />
-              <p className="text-xs text-gray-500 mt-1">Opsional. Link Google Maps untuk menampilkan peta lokasi.</p>
+              {locationMapError && (
+                <p id="locationMap-error" className="text-sm text-red-600 mt-1">{locationMapError}</p>
+              )}
+              <p id="locationMap-help" className="text-xs text-gray-500 mt-1">Opsional. Link Google Maps yang diawali http:// atau https://, dibuka di tab baru dari halaman destinasi.</p>
             </div>
 
             <div className="mt-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <p className="block text-sm font-medium text-gray-700 mb-2">
                 Gambar Utama{!isEdit ? ' *' : ''}
-              </label>
+              </p>
               <div className="flex flex-col md:flex-row md:items-center gap-4">
                 {imagePreview ? (
                   <img
@@ -413,13 +495,16 @@ const DestinationForm: React.FC = () => {
                     Belum ada gambar
                   </div>
                 )}
-                <label className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md cursor-pointer transition-colors">
-                  <Upload className="h-4 w-4" />
-                  <span>{formData.image ? 'Ganti gambar' : 'Unggah gambar'}</span>
+                <label className="relative inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2">
+                  <Upload className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {formData.image ? 'Ganti gambar' : 'Unggah gambar'}
+                    <span className="sr-only"> (Gambar Utama)</span>
+                  </span>
                   <input
                     type="file"
                     accept="image/jpeg,image/webp"
-                    className="hidden"
+                    className="sr-only"
                     onChange={handleImageChange}
                   />
                 </label>
@@ -432,10 +517,11 @@ const DestinationForm: React.FC = () => {
             </div>
 
             <div className="mt-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="destination-description" className="block text-sm font-medium text-gray-700 mb-2">
                 Deskripsi Singkat *
               </label>
               <textarea
+                id="destination-description"
                 name="description"
                 value={formData.description}
                 onChange={handleInputChange}
@@ -446,10 +532,11 @@ const DestinationForm: React.FC = () => {
             </div>
 
             <div className="mt-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="destination-full-description" className="block text-sm font-medium text-gray-700 mb-2">
                 Deskripsi Lengkap *
               </label>
               <textarea
+                id="destination-full-description"
                 name="fullDescription"
                 value={formData.fullDescription}
                 onChange={handleInputChange}
@@ -460,70 +547,77 @@ const DestinationForm: React.FC = () => {
             </div>
           </div>
 
-          {(['facilities', 'activities', 'tips'] as const).map((field) => (
-            <div key={field} className="bg-white rounded-lg shadow-sm p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-lg font-semibold text-gray-800">
-                  {field === 'facilities' && 'Fasilitas'}
-                  {field === 'activities' && 'Aktivitas'}
-                  {field === 'tips' && 'Tips Kunjungan'}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => addArrayItem(field)}
-                  className="text-primary hover:text-primary-dark flex items-center"
-                >
-                  <Plus className="h-4 w-4 mr-1" />
-                  Tambah
-                </button>
-              </div>
+          {(['facilities', 'activities', 'tips'] as const).map((field) => {
+            const listMeta = dynamicListMeta[field];
+            return (
+              <div key={field} className="bg-white rounded-lg shadow-sm p-6">
+                <div className="flex justify-between items-center mb-4">
+                  <h2 className="text-lg font-semibold text-gray-800">
+                    {listMeta.heading}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => addArrayItem(field)}
+                    className="text-primary hover:text-primary-dark flex items-center"
+                  >
+                    <Plus className="h-4 w-4 mr-1" />
+                    Tambah
+                  </button>
+                </div>
 
-              <div className="space-y-3">
-                {formData[field].map((value, index) => (
-                  <div key={index} className="flex items-start space-x-2">
-                    {field === 'tips' ? (
-                      <textarea
-                        value={value}
-                        onChange={(event) => handleArrayChange(field, index, event.target.value)}
-                        rows={2}
-                        placeholder="Tips untuk pengunjung"
-                        className="flex-1 px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
-                      />
-                    ) : (
-                      <input
-                        type="text"
-                        value={value}
-                        onChange={(event) => handleArrayChange(field, index, event.target.value)}
-                        className="flex-1 px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
-                        placeholder={field === 'facilities' ? 'Nama fasilitas' : 'Nama aktivitas'}
-                      />
-                    )}
-                    {formData[field].length > 1 ? (
-                      <button
-                        type="button"
-                        onClick={() => removeArrayItem(field, index)}
-                        className={`text-red-600 hover:text-red-800 ${field === 'tips' ? 'mt-2' : ''}`}
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    ) : null}
-                  </div>
-                ))}
+                <div className="space-y-3">
+                  {formData[field].map((value, index) => (
+                    <div key={index} className="flex items-start space-x-2">
+                      {field === 'tips' ? (
+                        <textarea
+                          value={value}
+                          onChange={(event) => handleArrayChange(field, index, event.target.value)}
+                          rows={2}
+                          placeholder={listMeta.placeholder}
+                          aria-label={`${listMeta.heading} ${index + 1}`}
+                          className="flex-1 px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+                        />
+                      ) : (
+                        <input
+                          type="text"
+                          value={value}
+                          onChange={(event) => handleArrayChange(field, index, event.target.value)}
+                          aria-label={`${listMeta.heading} ${index + 1}`}
+                          className="flex-1 px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+                          placeholder={listMeta.placeholder}
+                        />
+                      )}
+                      {formData[field].length > 1 ? (
+                        <button
+                          type="button"
+                          onClick={() => removeArrayItem(field, index)}
+                          aria-label={`Hapus ${listMeta.removeLabel} ${index + 1}`}
+                          className={`text-red-600 hover:text-red-800 ${field === 'tips' ? 'mt-2' : ''}`}
+                        >
+                          <X className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
 
           {/* Gallery Section - Inline */}
           <div className="bg-white rounded-lg shadow-sm p-6">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-lg font-semibold text-gray-800">Galeri Destinasi</h2>
-              <label className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md cursor-pointer transition-colors">
-                <ImagePlus className="h-4 w-4" />
-                <span>Tambah Gambar</span>
+              <label className="relative inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2">
+                <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  Tambah Gambar
+                  <span className="sr-only"> (Galeri Destinasi)</span>
+                </span>
                 <input
                   type="file"
                   accept="image/jpeg,image/webp"
-                  className="hidden"
+                  className="sr-only"
                   onChange={handleGalleryChange}
                   multiple
                 />
@@ -535,17 +629,17 @@ const DestinationForm: React.FC = () => {
               <div className="mb-4">
                 <p className="text-sm text-gray-500 mb-2">Gambar yang sudah ada:</p>
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {existingGalleries.map((gallery) => (
+                  {existingGalleries.map((gallery, index) => (
                     <div key={gallery.id} className="relative group rounded-md overflow-hidden border border-gray-200">
                       <img
                         src={storageUrl(gallery.image)}
-                        alt={`Galeri ${gallery.sort_order + 1}`}
+                        alt={`Galeri ${index + 1}`}
                         className="w-full h-32 object-cover"
                       />
                       <button
                         type="button"
                         onClick={() => removeExistingGallery(gallery.id)}
-                        className="absolute top-2 right-2 inline-flex items-center justify-center h-7 w-7 rounded-full bg-red-600 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="absolute top-2 right-2 inline-flex items-center justify-center h-7 w-7 rounded-full bg-red-600 text-white shadow hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-red-600"
                         aria-label="Hapus gambar"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -571,7 +665,7 @@ const DestinationForm: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => removeGalleryFile(index)}
-                        className="absolute top-2 right-2 inline-flex items-center justify-center h-7 w-7 rounded-full bg-red-600 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="absolute top-2 right-2 inline-flex items-center justify-center h-7 w-7 rounded-full bg-red-600 text-white shadow hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-red-600"
                         aria-label="Hapus gambar"
                       >
                         <Trash2 className="h-4 w-4" />

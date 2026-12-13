@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { MapPin, Clock, DollarSign, Phone, Utensils, ArrowLeft } from 'lucide-react';
-import Slider from 'react-slick';
 import {Culinary} from "../types/culinary";
 import { getCulinary } from '../services/culinariesApi';
 import { useAuth } from '../contexts/authContextValue';
 import { storageUrl } from '../utils/storageUrl';
+import { createGallerySliderSettings } from '../utils/sliderSettings';
+import AccessibleSlider from '../components/AccessibleSlider';
+import { toGoogleMapsEmbedUrl } from '../utils/locationMapUrl';
 import { useApiErrorHandler } from '../hooks/useApiErrorHandler';
 
 const CulinaryDetail: React.FC = () => {
@@ -32,16 +34,11 @@ const CulinaryDetail: React.FC = () => {
 
   }, [id]);
 
+  // A stored value outside the embed contract is shown as the map placeholder.
+  const locationMapSrc = toGoogleMapsEmbedUrl(detailCulinary?.location_map);
 
-  const sliderSettings = {
-    dots: true,
-    infinite: !(detailCulinary && detailCulinary.culinary_galleries.length === 1),
-    speed: 500,
-    slidesToShow: 1,
-    slidesToScroll: 1,
-    autoplay: true,
-    autoplaySpeed: 5000,
-  };
+  const culinaryGalleries = detailCulinary?.culinary_galleries ?? [];
+  const sliderSettings = createGallerySliderSettings(culinaryGalleries.length);
 
     if (isLoading) {
       return (
@@ -82,7 +79,7 @@ const CulinaryDetail: React.FC = () => {
         <div className="absolute inset-0 bg-black bg-opacity-40"></div>
         <div className="absolute bottom-0 left-0 w-full p-6">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <span className="bg-accent text-primary font-medium px-3 py-1 rounded-full text-sm">
+            <span className="bg-accent text-primary-dark font-medium px-3 py-1 rounded-full text-sm">
               {detailCulinary?.category}
             </span>
             <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mt-2 font-heading">
@@ -96,7 +93,7 @@ const CulinaryDetail: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="flex flex-col md:flex-row gap-8">
           {/* Main Content */}
-          <div className="md:w-2/3">
+          <div className="md:w-2/3 min-w-0">
             <div className="bg-white p-6 rounded-lg shadow-md mb-8">
               <h2 className="text-2xl font-bold text-gray-800 mb-4">Tentang {detailCulinary?.title}</h2>
               <p className="text-gray-600 mb-6 text-lg leading-relaxed">
@@ -141,27 +138,26 @@ const CulinaryDetail: React.FC = () => {
             {/* Gallery */}
             <div className="bg-white p-6 rounded-lg shadow-md">
               <h2 className="text-2xl font-bold text-gray-800 mb-4">Galeri</h2>
-              <Slider {...sliderSettings} className="gallery-slider mb-6">
-                {detailCulinary?.culinary_galleries.map((item, index) => (
-                  <div key={index} className="p-1">
-                    <img
-                      src={storageUrl(item.image)}
-                      alt={`${detailCulinary.title} - Gambar ${index + 1}`}
-                      className="w-full h-64 md:h-96 object-cover rounded-lg"
-                    />
-                  </div>
-                ))
-                }
-              </Slider>
-              {detailCulinary?.culinary_galleries && detailCulinary?.culinary_galleries.length === 0 
-              ? 
-               <div className="text-center mb-6">
-                  Galeri tidak ditemukan.
-                </div>
-              :
-              <></>
-              }
-             
+              {detailCulinary && culinaryGalleries.length > 0 ? (
+                <AccessibleSlider
+                  label={`Galeri ${detailCulinary.title}`}
+                  settings={sliderSettings}
+                  className="gallery-slider mb-6"
+                >
+                  {culinaryGalleries.map((item, index) => (
+                    <div key={index} className="p-1">
+                      <img
+                        src={storageUrl(item.image)}
+                        alt={`${detailCulinary.title} - Gambar ${index + 1}`}
+                        loading="lazy"
+                        className="w-full h-64 md:h-96 object-cover rounded-lg"
+                      />
+                    </div>
+                  ))}
+                </AccessibleSlider>
+              ) : (
+                <p className="text-gray-500">Galeri belum tersedia.</p>
+              )}
             </div>
           </div>
 
@@ -172,15 +168,18 @@ const CulinaryDetail: React.FC = () => {
               <div className="aspect-video bg-gray-200 rounded-lg mb-6 overflow-hidden">
                 {/* Placeholder for map (in a real app, this would be an actual map) */}
                   {
-                    detailCulinary?.location_map 
+                    locationMapSrc
                     ?
                     <div className="google-map-code relative h-0 pb-[56.25%] overflow-hidden">
                       <iframe
-                          src={`${detailCulinary?.location_map}`}
+                          src={locationMapSrc}
                           className="absolute left-0 top-0 h-full w-full"
-                          
                           style={{border:0}}
                           allowFullScreen={true}
+                          loading="lazy"
+                          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                          referrerPolicy="strict-origin-when-cross-origin"
+                          title={`Peta lokasi ${detailCulinary?.title ?? ''}`}
                       />
                     </div>
                     :

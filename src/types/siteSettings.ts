@@ -1,50 +1,50 @@
 export interface SiteHero {
-  title: string;
-  subtitle?: string;
+  title?: string | null;
+  subtitle?: string | null;
   image?: string;
-  button_text?: string;
-  button_link?: string;
+  button_text?: string | null;
+  button_link?: string | null;
 }
 
 export interface SiteIntro {
-  title: string;
-  body?: string;
+  title?: string | null;
+  body?: string | null;
   image?: string;
 }
 
 export interface SiteFeature {
-  title: string;
-  body: string;
-  icon: string;
+  title?: string | null;
+  body?: string | null;
+  icon?: string | null;
 }
 
 export interface SiteTransportCta {
-  title: string;
-  body?: string;
+  title?: string | null;
+  body?: string | null;
   image?: string;
-  button_text?: string;
-  button_link?: string;
+  button_text?: string | null;
+  button_link?: string | null;
 }
 
 export interface SiteSectionTitles {
-  destinations?: string;
-  accommodations?: string;
-  photo_spots?: string;
-  testimonials?: string;
-  transport_cta?: string;
-  features?: string;
-  newsletter?: string;
+  destinations?: string | null;
+  accommodations?: string | null;
+  photo_spots?: string | null;
+  testimonials?: string | null;
+  transport_cta?: string | null;
+  features?: string | null;
+  newsletter?: string | null;
 }
 
 export interface FooterBrand {
-  tagline?: string;
-  brand_text?: string;
+  tagline?: string | null;
+  brand_text?: string | null;
 }
 
 export interface FooterContact {
-  address?: string;
-  phone?: string;
-  email?: string;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
 }
 
 export interface SiteSettingsMap {

@@ -1,4 +1,4 @@
-import React, { createContext, useState } from "react";
+import React, { createContext, useCallback, useMemo, useState } from "react";
 
 export interface OverlayContextType {
     status: boolean;
@@ -7,6 +7,8 @@ export interface OverlayContextType {
     changeStatus: (value: boolean) => void;
     changeStatusSideBarMobile: (value: boolean) => void;
     changeStatusDialogForm: (value: boolean) => void;
+    openDrawer: () => void;
+    resetOverlay: () => void;
 }
 
 const OverlayContext = createContext<OverlayContextType | undefined>(undefined);
@@ -16,20 +18,55 @@ export const OverlayProvider = ({children}:{children:React.ReactNode}) => {
     const [statusSideBarMobile, setStatusSideBarMobile] = useState<boolean>(false);
     const [statusDialogForm, setStatusDialogForm] = useState<boolean>(false);
 
-    const changeStatus = (value: boolean) => {
+    const changeStatus = useCallback((value: boolean) => {
         setStatus(value);
-    }
+    }, []);
 
-    const changeStatusSideBarMobile = (value: boolean) => {
+    const changeStatusSideBarMobile = useCallback((value: boolean) => {
         setStatusSideBarMobile(value);
-    }
+    }, []);
 
-    const changeStatusDialogForm = (value: boolean) => {
+    const changeStatusDialogForm = useCallback((value: boolean) => {
         setStatusDialogForm(value);
-    }
+    }, []);
+
+    const openDrawer = useCallback(() => {
+        setStatusSideBarMobile(true);
+        setStatusDialogForm(false);
+        setStatus(true);
+    }, []);
+
+    const resetOverlay = useCallback(() => {
+        setStatusSideBarMobile(false);
+        setStatusDialogForm(false);
+        setStatus(false);
+    }, []);
+
+    const value = useMemo<OverlayContextType>(
+        () => ({
+            status,
+            statusSideBarMobile,
+            statusDialogForm,
+            changeStatus,
+            changeStatusSideBarMobile,
+            changeStatusDialogForm,
+            openDrawer,
+            resetOverlay,
+        }),
+        [
+            status,
+            statusSideBarMobile,
+            statusDialogForm,
+            changeStatus,
+            changeStatusSideBarMobile,
+            changeStatusDialogForm,
+            openDrawer,
+            resetOverlay,
+        ],
+    );
 
     return (
-        <OverlayContext.Provider value={{status, statusSideBarMobile, statusDialogForm, changeStatus, changeStatusSideBarMobile, changeStatusDialogForm}}>
+        <OverlayContext.Provider value={value}>
             {children}
         </OverlayContext.Provider>
     );

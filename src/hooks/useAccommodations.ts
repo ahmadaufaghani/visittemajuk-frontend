@@ -25,10 +25,7 @@ interface UseAccommodationsOptions {
   admin?: boolean;
   token?: string | null;
   enabled?: boolean;
-  allPages?: boolean;
 }
-
-const allPagesPerPage = 50;
 
 export function useAccommodations(options: UseAccommodationsOptions = {}) {
   const {
@@ -36,7 +33,6 @@ export function useAccommodations(options: UseAccommodationsOptions = {}) {
     admin = false,
     token = null,
     enabled = true,
-    allPages = false,
   } = options;
   const search = params?.search ?? '';
   const category = params?.category ?? '';
@@ -81,34 +77,7 @@ export function useAccommodations(options: UseAccommodationsOptions = {}) {
       const fetchAccommodations = admin
         ? (params: AccommodationListParams) => getAdminAccommodations(params, token ?? '')
         : getAccommodations;
-      let result = await fetchAccommodations({
-        ...requestParams,
-        page: allPages ? 1 : page,
-        perPage: allPages ? (perPage ?? allPagesPerPage) : perPage,
-      });
-
-      if (allPages) {
-        let currentPage = result.meta.pagination.current_page;
-        const lastPage = result.meta.pagination.last_page;
-        const combinedAccommodations = [...result.accommodations];
-
-        while (currentPage < lastPage) {
-          currentPage += 1;
-          const nextResult = await fetchAccommodations({
-            ...requestParams,
-            page: currentPage,
-            perPage: result.meta.pagination.per_page,
-          });
-
-          combinedAccommodations.push(...nextResult.accommodations);
-          result = nextResult;
-        }
-
-        result = {
-          accommodations: combinedAccommodations,
-          meta: result.meta,
-        };
-      }
+      const result = await fetchAccommodations(requestParams);
 
       if (activeRequestId !== requestId.current) {
         return;
@@ -125,7 +94,7 @@ export function useAccommodations(options: UseAccommodationsOptions = {}) {
         setIsLoading(false);
       }
     }
-  }, [admin, allPages, category, enabled, page, perPage, search, token]);
+  }, [admin, category, enabled, page, perPage, search, token]);
 
   useEffect(() => {
     void reload();

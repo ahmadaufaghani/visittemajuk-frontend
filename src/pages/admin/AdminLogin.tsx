@@ -3,51 +3,46 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/authContextValue';
 import { MapPin, Lock, User, AlertCircle } from 'lucide-react';
 import { ApiError } from '../../lib/api';
+import { parseRetryAfter } from '../../utils/retryAfter';
 
 const AdminLogin: React.FC = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [retryAfter, setRetryAfter] = useState<number | null>(null);
+  // Absolute end of the 429 countdown, so delayed timers never fall behind real time.
+  const [retryDeadline, setRetryDeadline] = useState<number | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(0);
   const { login, isAuthenticated, isLoading } = useAuth();
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const isSubmittingRef = useRef(false);
 
   useEffect(() => {
-    if (retryAfter === null || retryAfter <= 0) {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
+    if (retryDeadline === null) {
       return;
     }
 
-    timerRef.current = setInterval(() => {
-      setRetryAfter((prev) => {
-        if (prev === null || prev <= 1) {
-          if (timerRef.current) {
-            clearInterval(timerRef.current);
-            timerRef.current = null;
-          }
-          return null;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
+    const intervalId = window.setInterval(() => {
+      const remaining = Math.ceil((retryDeadline - Date.now()) / 1000);
+      if (remaining > 0) {
+        setSecondsLeft(remaining);
+        return;
       }
-    };
-  }, [retryAfter]);
+
+      window.clearInterval(intervalId);
+      setRetryDeadline(null);
+      setSecondsLeft(0);
+      // The only error shown during a countdown is the 429 message.
+      setError('');
+    }, 250);
+
+    return () => window.clearInterval(intervalId);
+  }, [retryDeadline]);
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center px-4">
+      <main className="min-h-screen bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center px-4">
         <p className="text-white">Memuat sesi admin...</p>
-      </div>
+      </main>
     );
   }
 
@@ -55,10 +50,15 @@ const AdminLogin: React.FC = () => {
     return <Navigate to="/admin/destinations" replace />;
   }
 
+  const isCountingDown = retryDeadline !== null;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current || isCountingDown) {
+      return;
+    }
     setError('');
-    setRetryAfter(null);
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
 
     try {
@@ -69,12 +69,11 @@ const AdminLogin: React.FC = () => {
     } catch (loginError) {
       if (loginError instanceof ApiError) {
         if (loginError.status === 429) {
-          const retryAfterHeader = loginError.headers.get('Retry-After');
-          if (retryAfterHeader) {
-            const seconds = parseInt(retryAfterHeader, 10);
-            if (!isNaN(seconds) && seconds > 0) {
-              setRetryAfter(seconds);
-            }
+          const now = Date.now();
+          const seconds = parseRetryAfter(loginError.headers.get('Retry-After'), now);
+          if (seconds !== null) {
+            setRetryDeadline(now + seconds * 1000);
+            setSecondsLeft(seconds);
           }
         }
         setError(loginError.message);
@@ -83,12 +82,13 @@ const AdminLogin: React.FC = () => {
 
       setError('Terjadi kesalahan saat login. Silakan coba lagi.');
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center px-4">
+    <main className="min-h-screen bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center px-4">
       <div className="max-w-md w-full">
         <div className="bg-white rounded-lg shadow-xl p-8">
           <div className="text-center mb-8">
@@ -109,11 +109,11 @@ const AdminLogin: React.FC = () => {
               </div>
             )}
 
-            {retryAfter !== null && retryAfter > 0 && (
+            {isCountingDown && (
               <div className="bg-yellow-50 border border-yellow-200 rounded-md p-4 flex items-center">
                 <AlertCircle className="h-5 w-5 text-yellow-600 mr-2" />
                 <span className="text-yellow-700 text-sm">
-                  Silakan tunggu <strong>{retryAfter} detik</strong> sebelum mencoba lagi.
+                  Silakan tunggu <strong>{secondsLeft} detik</strong> sebelum mencoba lagi.
                 </span>
               </div>
             )}
@@ -156,16 +156,16 @@ const AdminLogin: React.FC = () => {
 
               <button
                 type="submit"
-              disabled={isSubmitting || (retryAfter !== null && retryAfter > 0)}
+              disabled={isSubmitting || isCountingDown}
               className="w-full bg-primary hover:bg-primary-dark text-white font-medium py-3 px-4 rounded-md transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isSubmitting ? 'Memproses...' : retryAfter !== null && retryAfter > 0 ? `Tunggu ${retryAfter}s` : 'Login'}
+              {isSubmitting ? 'Memproses...' : isCountingDown ? `Tunggu ${secondsLeft}s` : 'Login'}
             </button>
           </form>
 
         </div>
       </div>
-    </div>
+    </main>
   );
 };
 

@@ -3,8 +3,9 @@ import { useParams, Link, useLocation } from 'react-router-dom';
 import { getAccommodation } from '../services/accommodationsApi';
 import type { Accommodation } from '../types/accommodation';
 import { MapPin, Phone, Globe, Bed, ArrowLeft } from 'lucide-react';
-import Slider from 'react-slick';
 import { storageUrl } from '../utils/storageUrl';
+import { createGallerySliderSettings } from '../utils/sliderSettings';
+import AccessibleSlider from '../components/AccessibleSlider';
 
 const AccommodationDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -58,15 +59,9 @@ const AccommodationDetail: React.FC = () => {
     };
   }, [id]);
 
-  const sliderSettings = {
-    dots: true,
-    infinite: !(accommodation && accommodation.accomodation_galleries.length === 1),
-    speed: 500,
-    slidesToShow: 1,
-    slidesToScroll: 1,
-    autoplay: true,
-    autoplaySpeed: 5000,
-  };
+  const sliderSettings = createGallerySliderSettings(
+    accommodation?.accomodation_galleries.length ?? 0,
+  );
 
   if (isLoading) {
     return (
@@ -117,7 +112,7 @@ const AccommodationDetail: React.FC = () => {
         <div className="absolute inset-0 bg-black bg-opacity-40"></div>
         <div className="absolute bottom-0 left-0 w-full p-6">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <span className="bg-accent text-primary font-medium px-3 py-1 rounded-full text-sm">
+            <span className="bg-accent text-primary-dark font-medium px-3 py-1 rounded-full text-sm">
               {capitalize(accommodation.category)}
             </span>
             <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mt-2 font-heading">
@@ -131,7 +126,7 @@ const AccommodationDetail: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="flex flex-col md:flex-row gap-8">
           {/* Main Content */}
-          <div className="md:w-2/3">
+          <div className="md:w-2/3 min-w-0">
             <div className="bg-white p-6 rounded-lg shadow-md mb-8">
               <h2 className="text-2xl font-bold text-gray-800 mb-4">Tentang {accommodation.title}</h2>
               <p className="text-gray-600 mb-6 text-lg leading-relaxed">
@@ -169,7 +164,7 @@ const AccommodationDetail: React.FC = () => {
                     {accommodation.facilities.map((facility, index) => (
                       <span
                         key={index}
-                        className="bg-primary bg-opacity-10 text-primary px-3 py-1 rounded-full text-sm"
+                        className="bg-primary bg-opacity-10 text-primary-dark px-3 py-1 rounded-full text-sm"
                       >
                         {facility}
                       </span>
@@ -206,17 +201,22 @@ const AccommodationDetail: React.FC = () => {
             {accommodation.accomodation_galleries.length > 0 && (
               <div className="bg-white p-6 rounded-lg shadow-md">
                 <h2 className="text-2xl font-bold text-gray-800 mb-4">Galeri</h2>
-                <Slider {...sliderSettings} className="gallery-slider mb-6">
+                <AccessibleSlider
+                  label={`Galeri ${accommodation.title}`}
+                  settings={sliderSettings}
+                  className="gallery-slider mb-6"
+                >
                   {accommodation.accomodation_galleries.map((gallery, index) => (
                     <div key={gallery.id} className="p-1">
                       <img
                         src={storageUrl(gallery.image)}
                         alt={`${accommodation.title} - Gambar ${index + 1}`}
+                        loading="lazy"
                         className="w-full h-64 md:h-96 object-cover rounded-lg"
                       />
                     </div>
                   ))}
-                </Slider>
+                </AccessibleSlider>
               </div>
             )}
           </div>

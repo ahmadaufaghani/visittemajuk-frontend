@@ -11,6 +11,7 @@ import { storageUrl } from '../../../utils/storageUrl';
 import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
 import { showConfirm } from '../../../utils/confirm';
 import { ApiError } from '../../../lib/api';
+import { appendImageFile } from '../../../utils/imageFormField';
 
 const AdditionalCulinaryList: React.FC = () => {
 
@@ -76,7 +77,7 @@ const AdditionalCulinaryList: React.FC = () => {
     const formBody = new FormData();
     formBody.append('title', title);
     formBody.append('description', description);
-    formBody.append('image', image!);
+    appendImageFile(formBody, image);
     setIsLoadingForm(true);
     try {
       await updateAdditionalCulinary(id, formBody, user.token as string);

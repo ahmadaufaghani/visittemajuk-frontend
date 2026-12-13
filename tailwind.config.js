@@ -6,7 +6,6 @@ export default {
       colors: {
         primary: {
           DEFAULT: '#2E7D32',
-          light: '#4CAF50',
           dark: '#1B5E20',
         },
         accent: {

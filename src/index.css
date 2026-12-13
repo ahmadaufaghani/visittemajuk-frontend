@@ -1,3 +1,10 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  input::placeholder,
+  textarea::placeholder {
+    color: theme('colors.gray.500');
+  }
+}

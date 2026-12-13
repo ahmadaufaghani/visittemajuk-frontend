@@ -11,9 +11,14 @@ import toast from 'react-hot-toast';
 import { useOverlay } from '../../../contexts/OverlayContext';
 import { ClipLoader } from 'react-spinners';
 import { ApiError } from '../../../lib/api';
+import { appendImageFile } from '../../../utils/imageFormField';
+import { truncateText } from '../../../utils/truncateText';
+import { useAdminListSearch } from '../../../hooks/useAdminListSearch';
+
+const OPEN_HOURS_MAX_LENGTH = 30;
 
 const DestinationList: React.FC = () => {
-  const [searchTerm, setSearchTerm] = useState('');
+  const { searchDraft, setSearchDraft, search, page, setPage, reset: resetSearch } = useAdminListSearch();
   const [selectedCategory, setSelectedCategory] = useState('');
   const [id, setId] = useState<number>(0);
   const [title, setTitle] = useState<string>('');
@@ -21,7 +26,6 @@ const DestinationList: React.FC = () => {
   const [menu, setMenu] = useState<string>('');
   const [image, setImage] = useState<File | string>('');
   const [preview, setPreview] = useState<string>('');
-  const [page, setPage] = useState(1);
   const [isLoadingBanner, setIsLoadingBanner] = useState<boolean>(false);
   const [isLoadingForm, setIsLoadingForm] = useState<boolean>(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -39,7 +43,7 @@ const DestinationList: React.FC = () => {
     token,
     enabled: Boolean(token),
     params: {
-      search: searchTerm,
+      search,
       category: selectedCategory,
       page,
       perPage: 10,
@@ -53,14 +57,16 @@ const DestinationList: React.FC = () => {
   const canGoToNextPage = pagination.current_page < pagination.last_page;
   const fileRef = useRef<HTMLInputElement|null>(null);
 
-  const handleSearchChange = (value: string) => {
-    setSearchTerm(value);
-    setPage(1);
-  };
-
   const handleCategoryChange = (value: string) => {
     setSelectedCategory(value);
     setPage(1);
+  };
+
+  const hasActiveFilters = Boolean(search || selectedCategory);
+
+  const resetFilters = () => {
+    resetSearch();
+    setSelectedCategory('');
   };
 
     const handleReset = () => {
@@ -126,7 +132,7 @@ const DestinationList: React.FC = () => {
         formBody.append("title", title);
         formBody.append("description", description);
         formBody.append("menu",menu);
-        formBody.append("image", image);
+        appendImageFile(formBody, image);
         await updateDestinationBanner(id, formBody, token as string);
         handleReset();
         setIsLoadingForm(false);
@@ -143,7 +149,7 @@ const DestinationList: React.FC = () => {
   const handleDelete = async (id: string) => {
     showConfirm({
       title: 'Hapus Destinasi',
-      message: 'Apakah Anda yakin ingin menghapus destinasi ini?',
+      message: 'Destinasi beserta galeri dan seluruh ulasannya akan dihapus permanen. Lanjutkan?',
       onConfirm: async () => {
         if (!token) {
           setActionError('Sesi admin tidak valid.');
@@ -172,7 +178,8 @@ const DestinationList: React.FC = () => {
     setErrorBanner(prev => {
       if(!prev) return;
       
-      const {[key]:_, ...newData} = prev;
+      const newData = { ...prev };
+      delete newData[key];
       return newData;
     });
   }
@@ -410,8 +417,8 @@ const DestinationList: React.FC = () => {
                 type="text"
                 placeholder="Cari nama destinasi..."
                 className="w-full px-4 py-2 pl-10 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
-                value={searchTerm}
-                onChange={(e) => handleSearchChange(e.target.value)}
+                value={searchDraft}
+                onChange={(e) => setSearchDraft(e.target.value)}
               />
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
             </div>
@@ -476,7 +483,11 @@ const DestinationList: React.FC = () => {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {destinations.map((destination) => (
+              {destinations.map((destination) => {
+                const openHours = truncateText(destination.openHours, OPEN_HOURS_MAX_LENGTH);
+                const destinationLabel = destination.title?.trim() || destination.id;
+
+                return (
                 <tr key={destination.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4">
                       <img
@@ -485,61 +496,90 @@ const DestinationList: React.FC = () => {
                         alt={destination.title}
                       />
                   </td>
-                  <td>
-                     <div className="text-sm font-medium text-gray-900">
-                          {destination.title}
-                      </div>
+                  <td className="px-6 py-4">
+                    <div className="text-sm font-medium text-gray-900">
+                      {destination.title}
+                    </div>
                   </td>
-                  <td>
-                    <p className="text-sm text-gray-500 p-4 overflow-hidden text-ellipsis">
-                          {destination.description}
+                  <td className="px-6 py-4">
+                    <p className="text-sm text-gray-500 line-clamp-2 max-w-xs" title={destination.description}>
+                      {destination.description}
                     </p>
                   </td>
                   <td className="px-6 py-4">
-                    <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-primary bg-opacity-10 text-primary">
+                    <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-primary bg-opacity-10 text-primary-dark">
                       {destination.category}
                     </span>
                   </td>
                   <td className="px-6 py-4 text-sm text-gray-900 whitespace-nowrap">
                     {destination.price}
                   </td>
-                  <td className="px-6 py-4 text-sm text-gray-900">
-                    {destination.openHours.length > 20 ? `${destination.openHours.substring(0,30)}...` : destination.openHours}
+                  <td
+                    className="px-6 py-4 text-sm text-gray-900"
+                    title={openHours !== destination.openHours ? destination.openHours : undefined}
+                  >
+                    {openHours}
                   </td>
                   <td className="px-6 py-4 text-right text-sm font-medium">
-                    <div className="flex justify-end space-x-2">
+                    <div className="flex items-center justify-end gap-1">
                       <Link
-                        to={`/destinasi/${destination.id}`}
+                        to={`/destinasi/${encodeURIComponent(destination.id)}`}
                         state={{ fromAdmin: true }}
-                        className="text-blue-600 hover:text-blue-900 p-1"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-md text-blue-600 hover:text-blue-900"
+                        aria-label={`Lihat destinasi "${destinationLabel}"`}
                         title="Lihat"
                       >
-                        <Eye className="h-4 w-4" />
+                        <Eye className="h-4 w-4" aria-hidden="true" />
                       </Link>
                       <Link
-                        to={`/admin/destinations/edit/${destination.id}`}
+                        to={`/admin/destinations/edit/${encodeURIComponent(destination.id)}`}
                         state={{ fromAdmin: true }}
-                        className="text-indigo-600 hover:text-indigo-900 p-1"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-md text-indigo-600 hover:text-indigo-900"
+                        aria-label={`Edit destinasi "${destinationLabel}"`}
                         title="Edit"
                       >
-                        <Edit className="h-4 w-4" />
+                        <Edit className="h-4 w-4" aria-hidden="true" />
                       </Link>
                       <button
+                        type="button"
                         onClick={() => handleDelete(destination.id)}
-                        className="text-red-600 hover:text-red-900 p-1"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-md text-red-600 hover:text-red-900"
+                        aria-label={`Hapus destinasi "${destinationLabel}"`}
                         title="Hapus"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
 
-        {destinations.length === 0 && (
+        {destinations.length === 0 && hasActiveFilters && (
+          <div className="text-center py-12">
+            <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-5">
+              <Search className="h-10 w-10 text-gray-400" />
+            </div>
+            <h3 className="text-lg font-semibold text-gray-700 mb-2">
+              Destinasi tidak ditemukan
+            </h3>
+            <p className="text-gray-500 mb-6 max-w-md mx-auto">
+              Coba ubah kata kunci atau kategori.
+            </p>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex items-center px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md transition-colors duration-200"
+            >
+              Reset Filter
+            </button>
+          </div>
+        )}
+
+        {destinations.length === 0 && !hasActiveFilters && (
           <div className="text-center py-12">
             <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-5">
               <MapPin className="h-10 w-10 text-gray-400" />

@@ -1,6 +1,6 @@
 import React, { useState, Fragment, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Edit, Trash2, Plus, ChevronDown, ChevronLeft, ChevronRight, MoveUpRight, ChevronUp, GalleryThumbnails, Upload } from 'lucide-react';
+import { Bus, Search, Edit, Trash2, Plus, ChevronDown, ChevronLeft, ChevronRight, MoveUpRight, ChevronUp, GalleryThumbnails, Upload } from 'lucide-react';
 import { useAuth } from '../../../contexts/authContextValue';
 import { ClipLoader, PuffLoader } from "react-spinners";
 import { useTransportation } from '../../../hooks/useTransportations';
@@ -11,11 +11,15 @@ import { createTransportationBanner, deleteTransportation, getTransportationBann
 import toast from 'react-hot-toast';
 import { useOverlay } from '../../../contexts/OverlayContext';
 import { ApiError } from '../../../lib/api';
+import { appendImageFile } from '../../../utils/imageFormField';
+import { useAdminListSearch } from '../../../hooks/useAdminListSearch';
+import { pageAfterItemDeletion } from '../../../utils/adminListSearch';
 
 const TransportationList: React.FC = () => {
   const [selectedRow, setSelectedRow] = useState<number>(0);
-  const [searchTerm, setSearchTerm] = useState<string>('');
+  const { searchDraft, setSearchDraft, search, page, setPage, reset: resetSearch } = useAdminListSearch();
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('');
+  const [actionError, setActionError] = useState<string | null>(null);
   const [id, setId] = useState<number>(0);
   const [title, setTitle] = useState<string>('');
   const [description, setDescription] = useState<string>('');
@@ -24,7 +28,6 @@ const TransportationList: React.FC = () => {
   const [preview, setPreview] = useState<string>('');
   const [isLoadingBanner, setIsLoadingBanner] = useState<boolean>(false);
   const [isLoadingForm, setIsLoadingForm] = useState<boolean>(false);
-  const [page, setPage] = useState<number>(1);
   const user = useAuth();
   const handleApiError = useApiErrorHandler();
   const overlay = useOverlay();
@@ -33,11 +36,25 @@ const TransportationList: React.FC = () => {
 
 
   const {transportations, isLoading, error, reload, meta} = useTransportation({params:{
-    search : searchTerm,
+    search,
     difficulty: selectedDifficulty,
     page,
     perPage: 5
   }});
+
+  const handleDifficultyChange = (value: string) => {
+    setActionError(null);
+    setSelectedDifficulty(value);
+    setPage(1);
+  };
+
+  const hasActiveFilters = Boolean(search || selectedDifficulty);
+
+  const resetFilters = () => {
+    setActionError(null);
+    resetSearch();
+    setSelectedDifficulty('');
+  };
 
    const handleReset = () => {
     if(id) {
@@ -101,7 +118,7 @@ const TransportationList: React.FC = () => {
       formBody.append("title", title);
       formBody.append("description", description);
       formBody.append("menu", menu);
-      formBody.append("image", image);
+      appendImageFile(formBody, image);
       await updateTransportationBanner(id, formBody, user.token as string)
       handleReset();
       setIsLoadingForm(false);
@@ -129,12 +146,25 @@ const TransportationList: React.FC = () => {
       title: 'Hapus Transportasi',
       message: 'Apakah Anda yakin ingin menghapus rute transportasi ini?',
       onConfirm: async () => {
+        if (!user.token) {
+          setActionError('Sesi admin tidak valid.');
+          return;
+        }
+
+        setActionError(null);
+
         try {
-          await deleteTransportation(id, user.token as string);
+          await deleteTransportation(id, user.token);
           toast.success("Transportasi berhasil dihapus.");
-          reload();
+          const nextPage = pageAfterItemDeletion(transportations.length, page);
+          if (nextPage < page) {
+            setPage(nextPage);
+          } else {
+            await reload();
+          }
         } catch (err) {
           handleApiError(err);
+          setActionError('Rute transportasi belum dapat dihapus.');
         }
       },
     });
@@ -379,8 +409,11 @@ const TransportationList: React.FC = () => {
                 type="text"
                 placeholder="Cari tempat rute transportasi..."
                 className="w-full px-4 py-2 pl-10 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                value={searchDraft}
+                onChange={(e) => {
+                  setActionError(null);
+                  setSearchDraft(e.target.value);
+                }}
               />
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
             </div>
@@ -389,7 +422,7 @@ const TransportationList: React.FC = () => {
             <select
               className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
               value={selectedDifficulty}
-              onChange={(e) => setSelectedDifficulty(e.target.value)}
+              onChange={(e) => handleDifficultyChange(e.target.value)}
             >
               <option value="">Semua Kategori</option>
               {categories.map((category) => (
@@ -402,7 +435,14 @@ const TransportationList: React.FC = () => {
         </div>
       </div>
 
+      {(error || actionError) && (
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-md p-4">
+          <p className="text-red-700 text-sm">{actionError ?? error}</p>
+        </div>
+      )}
+
       {/* Culinary Table */}
+      {!error && (
       <div className="bg-white rounded-lg shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
@@ -550,7 +590,10 @@ const TransportationList: React.FC = () => {
                 <button
                   type="button"
                   className="inline-flex h-10 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                  onClick={() => setPage((currentPage) => Math.max(1, currentPage - 1))}
+                  onClick={() => {
+                    setActionError(null);
+                    setPage((currentPage) => Math.max(1, currentPage - 1));
+                  }}
                   disabled={!canGoToPreviousPage}
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -562,7 +605,10 @@ const TransportationList: React.FC = () => {
                 <button
                   type="button"
                   className="inline-flex h-10 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                  onClick={() => setPage((currentPage) => currentPage + 1)}
+                  onClick={() => {
+                    setActionError(null);
+                    setPage((currentPage) => currentPage + 1);
+                  }}
                   disabled={!canGoToNextPage}
                 >
                   <span className="hidden sm:block">Berikutnya</span>
@@ -587,13 +633,50 @@ const TransportationList: React.FC = () => {
         }
 
         {!isLoading && transportations.length === 0 && (
-          <div className="text-center py-8">
-            <p className="text-gray-500">Tidak ada rute transportasi yang ditemukan.</p>
-          </div>
+          hasActiveFilters ? (
+            <div className="text-center py-12">
+              <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-5">
+                <Search className="h-10 w-10 text-gray-400" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-700 mb-2">
+                Rute transportasi tidak ditemukan
+              </h3>
+              <p className="text-gray-500 mb-6 max-w-md mx-auto">
+                Coba ubah kata kunci atau tingkat kesulitan.
+              </p>
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex items-center px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md transition-colors duration-200"
+              >
+                Reset Filter
+              </button>
+            </div>
+          ) : (
+            <div className="text-center py-12">
+              <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-5">
+                <Bus className="h-10 w-10 text-gray-400" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-700 mb-2">
+                Data rute transportasi masih kosong
+              </h3>
+              <p className="text-gray-500 mb-6 max-w-md mx-auto">
+                Belum ada data rute transportasi yang tersimpan. Mulai tambahkan rute transportasi pertama Anda sekarang.
+              </p>
+              <Link
+                to="/admin/transportations/add"
+                className="inline-flex items-center bg-primary hover:bg-primary-dark text-white px-5 py-2.5 rounded-md transition-colors duration-200"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Tambah Transportasi
+              </Link>
+            </div>
+          )
         )}
 
 
       </div>
+      )}
     </div>
   );
 };

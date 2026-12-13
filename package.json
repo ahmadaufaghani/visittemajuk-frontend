@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
+    "test:unit": "node --test tests/unit/*.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -18,10 +19,8 @@
     "@tiptap/react": "^3.31.4",
     "@tiptap/starter-kit": "^3.31.4",
     "lucide-react": "^0.344.0",
-    "prop-types": "^15.8.1",
     "pug": "^3.0.3",
     "react": "^18.3.1",
-    "react-confirm-alert": "^3.0.6",
     "react-dom": "^18.3.1",
     "react-hot-toast": "^2.6.0",
     "react-router-dom": "^6.22.2",
