@@ -56,6 +56,7 @@ const PhotoSpotForm: React.FC = () => {
   const [fullDescription, setFullDescription] = useState<string>('');
   const [image, setImage] = useState<File | string | null>(null);
   const [preview, setPreview] = useState<string | undefined>(undefined);
+  const mainImageInputRef = useRef<HTMLInputElement | null>(null);
   const [category, setCategory] = useState<string>('');
   // The loaded record's category, kept as an option even after the admin picks another one.
   const [recordCategory, setRecordCategory] = useState<string>('');
@@ -97,10 +98,27 @@ const PhotoSpotForm: React.FC = () => {
   // Gallery slots live in useGallerySlots and are not touched here, so loading or reloading
   // a record keeps the files the admin has picked but not uploaded yet.
   useEffect(() => {
-    // The same component serves add and edit, so a category from a previous record must not
-    // carry over into the next form.
+    // The same component serves add and edit, so fields and validation messages from a
+    // previous record must not carry over into the next form.
+    setPhotoSpotId(0);
+    setTitle('');
+    setDescription('');
+    setFullDescription('');
+    setImage(null);
+    setPreview(undefined);
+    if (mainImageInputRef.current) {
+      mainImageInputRef.current.value = '';
+    }
     setCategory('');
     setRecordCategory('');
+    setBestHour('');
+    setLocation('');
+    setLocationMap('');
+    setLocationMapError(null);
+    setFieldErrors({});
+    setNearestAttraction(['']);
+    setTips(['']);
+    setGalleriesUpdate([]);
 
     if (!isEdit || !id) {
       setLoadStatus('loaded');
@@ -154,7 +172,7 @@ const PhotoSpotForm: React.FC = () => {
     return () => {
       isActive = false;
     };
-  }, [isEdit, id, reloadKey]);
+  }, [isEdit, id, reloadKey, setFieldErrors]);
 
   useEffect(() => {
     return () => {
@@ -463,6 +481,7 @@ const PhotoSpotForm: React.FC = () => {
                     />
                   ) : null}
                   <input
+                    ref={mainImageInputRef}
                     type="file"
                     accept="image/jpeg,image/webp"
                     onChange={(e) => {

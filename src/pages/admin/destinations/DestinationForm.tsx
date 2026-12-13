@@ -129,12 +129,14 @@ const DestinationForm: React.FC = () => {
     setGalleryPreviews([]);
     setExistingGalleries([]);
     setRemovedGalleryIds([]);
+    setError(null);
+    setLoadError(null);
+    setLocationMapError(null);
+    setFormData(emptyFormData);
+    setServerImageUrl(null);
 
     if (!isEdit || !id) {
       setIsLoading(false);
-      setFormData(emptyFormData);
-      setServerImageUrl(null);
-      setLoadError(null);
       setHasLoadedDestination(true);
       return () => {
         isActive = false;
@@ -142,11 +144,7 @@ const DestinationForm: React.FC = () => {
     }
 
     setIsLoading(true);
-    setError(null);
-    setLoadError(null);
     setHasLoadedDestination(false);
-    setFormData(emptyFormData);
-    setServerImageUrl(null);
 
     getDestination(id)
       .then((destination) => {
