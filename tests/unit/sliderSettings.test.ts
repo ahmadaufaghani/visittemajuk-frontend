@@ -5,8 +5,10 @@ import {
   createGallerySliderSettings,
   createSliderSettings,
   getEffectiveSliderSettings,
+  getSliderDotCount,
   shouldAutoplay,
   withAutoplayDisabled,
+  withNativeControlsDisabled,
 } from '../../src/utils/sliderSettings.ts';
 
 const still = (slidesToShow: number) => ({
@@ -223,5 +225,103 @@ describe('withAutoplayDisabled', () => {
     const settings = withAutoplayDisabled(createSliderSettings(6, 3));
     assert.equal(getEffectiveSliderSettings(settings, 641).slidesToShow, 2);
     assert.equal(settings.dots, true);
+  });
+});
+
+describe('withNativeControlsDisabled', () => {
+  it('turns arrows and dots off at the top level and at every breakpoint', () => {
+    const settings = withNativeControlsDisabled(createSliderSettings(6, 3));
+    assert.equal(settings.arrows, false);
+    assert.equal(settings.dots, false);
+    for (const width of [640, 641, 1023, 1025]) {
+      const effective = getEffectiveSliderSettings(settings, width);
+      assert.equal(effective.arrows, false);
+      assert.equal(effective.dots, false);
+    }
+  });
+
+  it('keeps unslick responsive entries unchanged', () => {
+    const settings = withNativeControlsDisabled({
+      arrows: true,
+      dots: true,
+      responsive: [
+        { breakpoint: 1024, settings: { arrows: true, dots: true, slidesToShow: 2 } },
+        { breakpoint: 640, settings: 'unslick' },
+      ],
+    });
+    assert.equal(settings.arrows, false);
+    assert.equal(settings.dots, false);
+    assert.deepEqual(settings.responsive, [
+      { breakpoint: 1024, settings: { arrows: false, dots: false, slidesToShow: 2 } },
+      { breakpoint: 640, settings: 'unslick' },
+    ]);
+  });
+
+  it('keeps every other setting at the top level and in responsive entries', () => {
+    const settings = withNativeControlsDisabled(createSliderSettings(6, 3));
+    assert.equal(settings.autoplay, true);
+    assert.equal(settings.infinite, true);
+    assert.equal(getEffectiveSliderSettings(settings, 641).slidesToShow, 2);
+    assert.equal(getEffectiveSliderSettings(settings, 641).autoplay, true);
+
+    const gallery = withNativeControlsDisabled(createGallerySliderSettings(3));
+    assert.equal(gallery.arrows, false);
+    assert.equal(gallery.dots, false);
+    assert.equal(gallery.autoplay, true);
+    assert.equal(gallery.responsive, undefined);
+  });
+});
+
+describe('getSliderDotCount', () => {
+  it('returns zero when dots are disabled or omitted', () => {
+    assert.equal(
+      getSliderDotCount(6, { dots: false, infinite: true, slidesToShow: 3, slidesToScroll: 1 }),
+      0,
+    );
+    assert.equal(
+      getSliderDotCount(6, { infinite: true, slidesToShow: 3, slidesToScroll: 1 }),
+      0,
+    );
+  });
+
+  it('returns zero when slideCount is zero or negative', () => {
+    assert.equal(
+      getSliderDotCount(0, { dots: true, infinite: true, slidesToShow: 1, slidesToScroll: 1 }),
+      0,
+    );
+    assert.equal(
+      getSliderDotCount(-2, { dots: true, infinite: false, slidesToShow: 1, slidesToScroll: 1 }),
+      0,
+    );
+  });
+
+  it('matches react-slick dot count when infinite is true', () => {
+    assert.equal(
+      getSliderDotCount(6, { dots: true, infinite: true, slidesToShow: 3, slidesToScroll: 1 }),
+      6,
+    );
+    assert.equal(
+      getSliderDotCount(5, { dots: true, infinite: true, slidesToShow: 3, slidesToScroll: 2 }),
+      3,
+    );
+    assert.equal(
+      getSliderDotCount(3, { dots: true, infinite: true }),
+      3,
+    );
+  });
+
+  it('matches react-slick dot count when infinite is false and clamps below zero', () => {
+    assert.equal(
+      getSliderDotCount(6, { dots: true, infinite: false, slidesToShow: 3, slidesToScroll: 1 }),
+      4,
+    );
+    assert.equal(
+      getSliderDotCount(6, { dots: true, infinite: false, slidesToShow: 3, slidesToScroll: 2 }),
+      3,
+    );
+    assert.equal(
+      getSliderDotCount(1, { dots: true, infinite: false, slidesToShow: 3, slidesToScroll: 1 }),
+      0,
+    );
   });
 });

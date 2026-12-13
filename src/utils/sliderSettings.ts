@@ -82,15 +82,37 @@ export function shouldAutoplay(state: AutoplayState): boolean {
   );
 }
 
-export function withAutoplayDisabled(settings: Settings): Settings {
+function withSettingsOverride(settings: Settings, overrides: Partial<Settings>): Settings {
   return {
     ...settings,
-    autoplay: false,
+    ...overrides,
     responsive: settings.responsive?.map(
       (entry): ResponsiveObject =>
         entry.settings === 'unslick'
           ? entry
-          : { ...entry, settings: { ...entry.settings, autoplay: false } },
+          : { ...entry, settings: { ...entry.settings, ...overrides } },
     ),
   };
+}
+
+export function withAutoplayDisabled(settings: Settings): Settings {
+  return withSettingsOverride(settings, { autoplay: false });
+}
+
+export function withNativeControlsDisabled(settings: Settings): Settings {
+  return withSettingsOverride(settings, { arrows: false, dots: false });
+}
+
+export function getSliderDotCount(slideCount: number, effectiveSettings: Settings): number {
+  if (!effectiveSettings.dots || slideCount <= 0) {
+    return 0;
+  }
+
+  const slidesToShow = effectiveSettings.slidesToShow ?? 1;
+  const slidesToScroll = Math.max(1, effectiveSettings.slidesToScroll ?? 1);
+  const dotCount = effectiveSettings.infinite
+    ? Math.ceil(slideCount / slidesToScroll)
+    : Math.ceil((slideCount - slidesToShow) / slidesToScroll) + 1;
+
+  return Math.max(0, dotCount);
 }
