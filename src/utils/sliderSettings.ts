@@ -51,18 +51,45 @@ export function createGallerySliderSettings(imageCount: number): Settings {
   };
 }
 
-// Mirrors react-slick: each breakpoint is a max-width that includes itself, the
-// smallest matching one wins, and wider viewports use the top-level settings.
-export function getEffectiveSliderSettings(settings: Settings, viewportWidth: number): Settings {
-  const { responsive, ...topLevel } = settings;
-  const active = [...(responsive ?? [])]
-    .sort((a, b) => a.breakpoint - b.breakpoint)
-    .find((entry) => viewportWidth <= entry.breakpoint);
+// Mirrors react-slick's mount boundaries: smaller breakpoints are inclusive max-widths
+// (`<= breakpoint`), while the largest breakpoint starts desktop (`>= largest`) because
+// react-slick registers `(min-width: largest)` after `(max-width: largest)`.
+export function getActiveSliderBreakpoint(settings: Settings, viewportWidth: number): number | null {
+  const sorted = [...(settings.responsive ?? [])].sort((a, b) => a.breakpoint - b.breakpoint);
+  if (sorted.length === 0) {
+    return null;
+  }
 
+  const largest = sorted[sorted.length - 1].breakpoint;
+  if (viewportWidth >= largest) {
+    return null;
+  }
+
+  const active = sorted.find((entry) => viewportWidth <= entry.breakpoint);
+  return active ? active.breakpoint : null;
+}
+
+export function resolveSliderSettingsForBreakpoint(
+  settings: Settings,
+  breakpoint: number | null,
+): Settings {
+  const { responsive, ...topLevel } = settings;
+  if (breakpoint === null) {
+    return topLevel;
+  }
+
+  const active = responsive?.find((entry) => entry.breakpoint === breakpoint);
   if (!active || active.settings === 'unslick') {
     return topLevel;
   }
   return { ...topLevel, ...active.settings };
+}
+
+export function getEffectiveSliderSettings(settings: Settings, viewportWidth: number): Settings {
+  return resolveSliderSettingsForBreakpoint(
+    settings,
+    getActiveSliderBreakpoint(settings, viewportWidth),
+  );
 }
 
 export interface AutoplayState {

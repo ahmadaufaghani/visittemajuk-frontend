@@ -143,17 +143,28 @@ describe('getEffectiveSliderSettings', () => {
     assert.equal(settings.accessibility, false);
   });
 
-  it('treats each breakpoint as an inclusive max-width', () => {
+  it('matches react-slick breakpoint boundaries, including desktop at the largest breakpoint', () => {
     assert.deepEqual(summary(3, 640), { slidesToShow: 1, autoplay: true });
     assert.deepEqual(summary(3, 641), { slidesToShow: 2, autoplay: true });
     assert.deepEqual(summary(3, 1023), { slidesToShow: 2, autoplay: true });
+    assert.deepEqual(summary(3, 1024), { slidesToShow: 3, autoplay: false });
     assert.deepEqual(summary(3, 1025), { slidesToShow: 3, autoplay: false });
+  });
+
+  it('uses top-level desktop settings at the largest breakpoint even with a single responsive entry', () => {
+    const settings = {
+      slidesToShow: 3,
+      responsive: [{ breakpoint: 768, settings: { slidesToShow: 1 } }],
+    };
+    assert.equal(getEffectiveSliderSettings(settings, 767).slidesToShow, 1);
+    assert.equal(getEffectiveSliderSettings(settings, 768).slidesToShow, 3);
   });
 
   it('slides four items at every width', () => {
     assert.deepEqual(summary(4, 640), { slidesToShow: 1, autoplay: true });
     assert.deepEqual(summary(4, 641), { slidesToShow: 2, autoplay: true });
     assert.deepEqual(summary(4, 1023), { slidesToShow: 2, autoplay: true });
+    assert.deepEqual(summary(4, 1024), { slidesToShow: 3, autoplay: true });
     assert.deepEqual(summary(4, 1025), { slidesToShow: 3, autoplay: true });
   });
 

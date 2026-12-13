@@ -3,12 +3,14 @@ import Slider, { type Settings } from 'react-slick';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import {
-  getEffectiveSliderSettings,
+  getActiveSliderBreakpoint,
   getSliderDotCount,
+  resolveSliderSettingsForBreakpoint,
   shouldAutoplay,
   withAutoplayDisabled,
   withNativeControlsDisabled,
 } from '../utils/sliderSettings';
+import { createSliderDragGuard } from '../utils/sliderDragGuard';
 
 interface AccessibleSliderProps {
   // Accessible name of the carousel region.
@@ -18,41 +20,8 @@ interface AccessibleSliderProps {
   children: React.ReactNode;
 }
 
-interface EffectiveSliderControls {
-  autoplay: boolean;
-  arrows: boolean;
-  dots: boolean;
-  infinite: boolean;
-  slidesToShow: number;
-  slidesToScroll: number;
-}
-
-const DEFAULT_EFFECTIVE_CONTROLS: EffectiveSliderControls = {
-  autoplay: false,
-  arrows: false,
-  dots: false,
-  infinite: false,
-  slidesToShow: 1,
-  slidesToScroll: 1,
-};
-
-const DEFAULT_EFFECTIVE_SNAPSHOT = JSON.stringify(DEFAULT_EFFECTIVE_CONTROLS);
-
 const CONTROL_BUTTON_CLASS =
   'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-gray-500 bg-white text-gray-800 transition-colors duration-200 hover:bg-gray-100 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-primary';
-
-function getEffectiveControlSnapshot(settings: Settings, viewportWidth: number): string {
-  const effective = getEffectiveSliderSettings(settings, viewportWidth);
-  const controls: EffectiveSliderControls = {
-    autoplay: Boolean(effective.autoplay),
-    arrows: Boolean(effective.arrows),
-    dots: Boolean(effective.dots),
-    infinite: Boolean(effective.infinite),
-    slidesToShow: effective.slidesToShow ?? 1,
-    slidesToScroll: Math.max(1, effective.slidesToScroll ?? 1),
-  };
-  return JSON.stringify(controls);
-}
 
 function subscribeToResize(onChange: () => void): () => void {
   window.addEventListener('resize', onChange);
@@ -68,33 +37,43 @@ const AccessibleSlider: React.FC<AccessibleSliderProps> = ({
   const regionRef = useRef<HTMLDivElement>(null);
   const sliderRef = useRef<Slider>(null);
   const pauseButtonRef = useRef<HTMLButtonElement>(null);
+  const dragGuardRef = useRef(createSliderDragGuard());
   const [stoppedByUser, setStoppedByUser] = useState(false);
   const [stoppedByFocus, setStoppedByFocus] = useState(false);
   const [currentSlide, setCurrentSlide] = useState(() => settings.initialSlide ?? 0);
 
   const prefersReducedMotion = useReducedMotion();
-  // react-slick matches its breakpoints against the viewport width, scrollbar
-  // included. The snapshot is a primitive string, so resizing within a breakpoint does not re-render.
-  const effectiveSnapshot = useSyncExternalStore(
+  // Resolve breakpoints in one place and pass flat settings to react-slick so resize
+  // direction at the largest breakpoint (e.g. 1440px -> 1024px) never diverges from controls.
+  const activeBreakpoint = useSyncExternalStore(
     subscribeToResize,
-    () => getEffectiveControlSnapshot(settings, window.innerWidth),
-    () => DEFAULT_EFFECTIVE_SNAPSHOT,
+    () => getActiveSliderBreakpoint(settings, window.innerWidth),
+    () => null,
   );
-  const effectiveControls = JSON.parse(effectiveSnapshot) as EffectiveSliderControls;
+  const isUnslick =
+    activeBreakpoint !== null &&
+    Boolean(
+      settings.responsive?.some(
+        (entry) => entry.breakpoint === activeBreakpoint && entry.settings === 'unslick',
+      ),
+    );
+  const effectiveSettings = resolveSliderSettingsForBreakpoint(settings, activeBreakpoint);
+  const effectiveSlidesToShow = effectiveSettings.slidesToShow ?? 1;
+  const effectiveSlidesToScroll = Math.max(1, effectiveSettings.slidesToScroll ?? 1);
 
   const slideCount = React.Children.toArray(children).length;
-  const canSlide = slideCount > effectiveControls.slidesToShow;
-  const canAutoplay = canSlide && effectiveControls.autoplay;
-  const showArrows = canSlide && effectiveControls.arrows;
-  const dotCount = canSlide ? getSliderDotCount(slideCount, effectiveControls) : 0;
+  const canSlide = !isUnslick && slideCount > effectiveSlidesToShow;
+  const canAutoplay = canSlide && Boolean(effectiveSettings.autoplay);
+  const showArrows = canSlide && Boolean(effectiveSettings.arrows);
+  const dotCount = canSlide ? getSliderDotCount(slideCount, effectiveSettings) : 0;
   const showControls = showArrows || dotCount > 0;
 
-  const slidesToScroll = effectiveControls.slidesToScroll;
+  const slidesToScroll = effectiveSlidesToScroll;
   const rawDotIndex = Math.floor(currentSlide / slidesToScroll);
-  const maxFiniteSlide = slideCount - effectiveControls.slidesToShow;
+  const maxFiniteSlide = slideCount - effectiveSlidesToShow;
   const activeDotIndex =
     dotCount > 0
-      ? effectiveControls.infinite
+      ? effectiveSettings.infinite
         ? ((rawDotIndex % dotCount) + dotCount) % dotCount
         : currentSlide >= maxFiniteSlide
           ? dotCount - 1
@@ -180,11 +159,43 @@ const AccessibleSlider: React.FC<AccessibleSliderProps> = ({
     settings.afterChange?.(current);
   };
 
-  const baseSettings = prefersReducedMotion ? withAutoplayDisabled(settings) : settings;
+  const baseSettings = prefersReducedMotion
+    ? withAutoplayDisabled(effectiveSettings)
+    : effectiveSettings;
   const sliderSettings: Settings = {
     ...withNativeControlsDisabled(baseSettings),
     beforeChange: handleBeforeChange,
     afterChange: handleAfterChange,
+  };
+
+  useEffect(() => {
+    if (!canSlide) {
+      dragGuardRef.current.reset();
+    }
+  }, [canSlide]);
+
+  const handleSliderMouseDownCapture = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!canSlide) return;
+    dragGuardRef.current.onMouseDown(event.clientX, event.clientY, event.button === 0);
+  };
+
+  const handleSliderMouseMoveCapture = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!canSlide) return;
+    dragGuardRef.current.onMouseMove(event.clientX, event.clientY, (event.buttons & 1) === 1);
+  };
+
+  const handleSliderMouseUpCapture = () => {
+    dragGuardRef.current.onMouseUp();
+  };
+
+  // react-slick suppresses dragged link clicks in a bubble-phase onClick on .slick-list,
+  // which runs after React Router's <Link> handler. Cancel default navigation in capture
+  // without stopping propagation, so react-slick's bubble handler still resets clickable=true.
+  const handleSliderClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!canSlide) return;
+    if (dragGuardRef.current.consumeClickSuppression(event.detail > 0)) {
+      event.preventDefault();
+    }
   };
 
   const AutoplayIcon = isPlaying ? Pause : Play;
@@ -211,9 +222,21 @@ const AccessibleSlider: React.FC<AccessibleSliderProps> = ({
           </button>
         </div>
       )}
-      <Slider ref={sliderRef} {...sliderSettings}>
-        {children}
-      </Slider>
+      {isUnslick ? (
+        <div className="regular slider">{children}</div>
+      ) : (
+        <div
+          className="min-w-0"
+          onMouseDownCapture={handleSliderMouseDownCapture}
+          onMouseMoveCapture={handleSliderMouseMoveCapture}
+          onMouseUpCapture={handleSliderMouseUpCapture}
+          onClickCapture={handleSliderClickCapture}
+        >
+          <Slider ref={sliderRef} {...sliderSettings}>
+            {children}
+          </Slider>
+        </div>
+      )}
       {showControls && (
         <div className="mt-4 flex items-center justify-between gap-2">
           {showArrows && (
