@@ -47,11 +47,11 @@ const inputClass = (hasError: boolean) =>
     hasError ? 'border-red-500' : 'border-gray-300'
   }`;
 
-const FieldError: React.FC<{ messages?: string[] }> = ({ messages }) => {
+const FieldError: React.FC<{ id: string; messages?: string[] }> = ({ id, messages }) => {
   if (!messages || messages.length === 0) return null;
 
   return (
-    <div className="mt-1 space-y-0.5">
+    <div id={id} className="mt-1 space-y-0.5">
       {messages.map((message, index) => (
         <p key={`${message}-${index}`} className="text-sm text-red-600">
           {message}
@@ -254,6 +254,10 @@ const PhotographyTipForm: React.FC = () => {
   };
 
   const imagePreview = localPreviewUrl ?? serverImageUrl;
+  const hasTitleError = Boolean(fieldErrors.title?.length);
+  const hasDescriptionError = Boolean(fieldErrors.description?.length);
+  const hasOrderError = Boolean(fieldErrors.order?.length);
+  const hasImageError = Boolean(fieldErrors.image?.length);
 
   const header = (
     <div className="flex items-center">
@@ -263,7 +267,7 @@ const PhotographyTipForm: React.FC = () => {
         aria-label="Kembali ke daftar tips fotografi"
         className="mr-4 p-2 text-gray-600 hover:text-gray-800"
       >
-        <ArrowLeft className="h-5 w-5" />
+        <ArrowLeft className="h-5 w-5" aria-hidden="true" />
       </button>
       <h1 className="text-2xl font-bold text-gray-800">
         {isEdit ? 'Edit Tips Fotografi' : 'Tambah Tips Fotografi'}
@@ -290,7 +294,7 @@ const PhotographyTipForm: React.FC = () => {
           className="bg-white rounded-lg shadow-sm border border-red-200 p-8 text-center space-y-4"
         >
           <div className="w-14 h-14 bg-red-50 rounded-full flex items-center justify-center mx-auto">
-            <AlertCircle className="h-7 w-7 text-red-600" />
+            <AlertCircle className="h-7 w-7 text-red-600" aria-hidden="true" />
           </div>
           <div className="space-y-1">
             <h2 className="text-lg font-semibold text-gray-800">
@@ -309,7 +313,7 @@ const PhotographyTipForm: React.FC = () => {
                 onClick={() => setReloadKey((key) => key + 1)}
                 className="inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark text-white font-medium px-5 py-2 rounded-md transition-colors duration-200"
               >
-                <RefreshCw className="h-4 w-4" />
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 Coba Lagi
               </button>
             )}
@@ -338,46 +342,62 @@ const PhotographyTipForm: React.FC = () => {
 
       <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow-sm p-6 space-y-6">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
+          <label
+            htmlFor="photography-tip-title"
+            className="block text-sm font-medium text-gray-700 mb-2"
+          >
             Judul *
           </label>
           <input
+            id="photography-tip-title"
             type="text"
             value={title}
             onChange={(e) => {
               setTitle(e.target.value);
               clearFieldError('title');
             }}
-            aria-invalid={!!fieldErrors.title}
-            className={inputClass(!!fieldErrors.title)}
+            aria-invalid={hasTitleError}
+            aria-describedby={hasTitleError ? 'photography-tip-title-error' : undefined}
+            className={inputClass(hasTitleError)}
             required
           />
-          <FieldError messages={fieldErrors.title} />
+          <FieldError id="photography-tip-title-error" messages={fieldErrors.title} />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
+          <label
+            htmlFor="photography-tip-description"
+            className="block text-sm font-medium text-gray-700 mb-2"
+          >
             Deskripsi *
           </label>
           <textarea
+            id="photography-tip-description"
             value={description}
             onChange={(e) => {
               setDescription(e.target.value);
               clearFieldError('description');
             }}
             rows={4}
-            aria-invalid={!!fieldErrors.description}
-            className={inputClass(!!fieldErrors.description)}
+            aria-invalid={hasDescriptionError}
+            aria-describedby={
+              hasDescriptionError ? 'photography-tip-description-error' : undefined
+            }
+            className={inputClass(hasDescriptionError)}
             required
           />
-          <FieldError messages={fieldErrors.description} />
+          <FieldError id="photography-tip-description-error" messages={fieldErrors.description} />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
+          <label
+            htmlFor="photography-tip-order"
+            className="block text-sm font-medium text-gray-700 mb-2"
+          >
             Urutan
           </label>
           <input
+            id="photography-tip-order"
             type="number"
             value={order}
             onChange={(e) => {
@@ -385,48 +405,63 @@ const PhotographyTipForm: React.FC = () => {
               clearFieldError('order');
             }}
             min="0"
-            aria-invalid={!!fieldErrors.order}
-            className={inputClass(!!fieldErrors.order)}
+            aria-invalid={hasOrderError}
+            aria-describedby={hasOrderError ? 'photography-tip-order-error' : undefined}
+            className={inputClass(hasOrderError)}
           />
-          <FieldError messages={fieldErrors.order} />
+          <FieldError id="photography-tip-order-error" messages={fieldErrors.order} />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
+          <p className="block text-sm font-medium text-gray-700 mb-2">
             Gambar
-          </label>
+          </p>
           <div className="flex flex-col md:flex-row md:items-center gap-4">
             {imagePreview ? (
               <img
                 src={imagePreview}
                 alt="Preview"
                 className={`h-32 w-full md:w-56 object-cover rounded border ${
-                  fieldErrors.image ? 'border-red-500' : 'border-gray-200'
+                  hasImageError ? 'border-red-500' : 'border-gray-200'
                 }`}
               />
             ) : (
               <div
                 className={`h-32 w-full md:w-56 flex items-center justify-center rounded border border-dashed text-gray-400 text-sm ${
-                  fieldErrors.image ? 'border-red-500' : 'border-gray-300'
+                  hasImageError ? 'border-red-500' : 'border-gray-300'
                 }`}
               >
                 Belum ada gambar
               </div>
             )}
-            <label className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md cursor-pointer transition-colors">
-              <Upload className="h-4 w-4" />
-              <span>{imageFile ? 'Ganti gambar' : 'Unggah gambar'}</span>
+            <label
+              htmlFor="photography-tip-image"
+              className="relative inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2"
+            >
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {imageFile ? 'Ganti gambar' : 'Unggah gambar'}
+                <span className="sr-only"> (Gambar Tips Fotografi)</span>
+              </span>
               <input
+                id="photography-tip-image"
                 type="file"
                 accept="image/jpeg,image/webp"
-                className="hidden"
-                aria-invalid={!!fieldErrors.image}
+                className="sr-only"
+                aria-invalid={hasImageError}
+                aria-describedby={
+                  hasImageError
+                    ? 'photography-tip-image-error photography-tip-image-help'
+                    : 'photography-tip-image-help'
+                }
                 onChange={handleImageChange}
               />
             </label>
           </div>
-          <FieldError messages={fieldErrors.image} />
-          <p className="text-xs text-gray-500 mt-1">Opsional. Maks 1 MB. Format: JPG, JPEG, WebP.</p>
+          <FieldError id="photography-tip-image-error" messages={fieldErrors.image} />
+          <p id="photography-tip-image-help" className="text-xs text-gray-500 mt-1">
+            Opsional. Maks 1 MB. Format: JPG, JPEG, WebP.
+          </p>
         </div>
 
         <div className="flex justify-end space-x-4">
@@ -442,7 +477,7 @@ const PhotographyTipForm: React.FC = () => {
             disabled={isSaving}
             className="px-6 py-2 bg-primary hover:bg-primary-dark text-white rounded-md flex items-center transition-colors"
           >
-            <Save className="h-4 w-4 mr-2" />
+            <Save className="h-4 w-4 mr-2" aria-hidden="true" />
             {isSaving ? 'Menyimpan...' : isEdit ? 'Update' : 'Simpan'}
           </button>
         </div>
