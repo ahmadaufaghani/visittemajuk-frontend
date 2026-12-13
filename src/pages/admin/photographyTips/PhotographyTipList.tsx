@@ -71,7 +71,7 @@ const PhotographyTipList: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <h1 className="text-2xl font-bold text-gray-800">Tips Fotografi</h1>
         <Link
           to="/admin/photo-spots/photography-tips/add"
@@ -88,71 +88,82 @@ const PhotographyTipList: React.FC = () => {
         </div>
       ) : (
         <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Gambar
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Judul
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Deskripsi
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Urutan
-                </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Aksi
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {tips.map((tip) => (
-                <tr key={tip.id}>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    {tip.image ? (
-                      <img
-                        src={storageUrl(tip.image)}
-                        alt={tip.title}
-                        className="h-12 w-12 rounded-md object-cover"
-                      />
-                    ) : (
-                      <div className="h-12 w-12 rounded-md bg-gray-200 flex items-center justify-center">
-                        <span className="text-gray-400 text-xs">No img</span>
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm font-medium text-gray-900">{tip.title}</div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="text-sm text-gray-500 line-clamp-2 max-w-xs">
-                      {tip.description}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm text-gray-500">{tip.order}</div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <Link
-                      to={`/admin/photo-spots/photography-tips/edit/${tip.id}`}
-                      className="text-indigo-600 hover:text-indigo-900 mr-4"
-                    >
-                      <Edit className="h-4 w-4 inline" />
-                    </Link>
-                    <button
-                      onClick={() => handleDelete(tip.id)}
-                      className="text-red-600 hover:text-red-900"
-                    >
-                      <Trash2 className="h-4 w-4 inline" />
-                    </button>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Gambar
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Judul
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Deskripsi
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Urutan
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Aksi
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {tips.map((tip) => {
+                  const tipLabel = tip.title?.trim() || tip.id;
+
+                  return (
+                    <tr key={tip.id}>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        {tip.image ? (
+                          <img
+                            src={storageUrl(tip.image)}
+                            alt={tip.title}
+                            className="h-12 w-12 rounded-md object-cover"
+                          />
+                        ) : (
+                          <div className="h-12 w-12 rounded-md bg-gray-200 flex items-center justify-center">
+                            <span className="text-gray-400 text-xs">No img</span>
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm font-medium text-gray-900">{tip.title}</div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="text-sm text-gray-500 line-clamp-2 max-w-xs">
+                          {tip.description}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-gray-500">{tip.order}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <Link
+                          to={`/admin/photo-spots/photography-tips/edit/${tip.id}`}
+                          className="text-indigo-600 hover:text-indigo-900 mr-4"
+                          aria-label={`Edit tips "${tipLabel}"`}
+                          title="Edit"
+                        >
+                          <Edit className="h-4 w-4 inline" aria-hidden="true" />
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(tip.id)}
+                          className="text-red-600 hover:text-red-900"
+                          aria-label={`Hapus tips "${tipLabel}"`}
+                          title="Hapus"
+                        >
+                          <Trash2 className="h-4 w-4 inline" aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>
