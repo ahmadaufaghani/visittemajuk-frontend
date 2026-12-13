@@ -79,7 +79,7 @@ const CulinaryDetail: React.FC = () => {
         <div className="absolute inset-0 bg-black bg-opacity-40"></div>
         <div className="absolute bottom-0 left-0 w-full p-6">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <span className="bg-accent text-primary font-medium px-3 py-1 rounded-full text-sm">
+            <span className="bg-accent text-primary-dark font-medium px-3 py-1 rounded-full text-sm">
               {detailCulinary?.category}
             </span>
             <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mt-2 font-heading">

@@ -506,7 +506,7 @@ const DestinationList: React.FC = () => {
                     </p>
                   </td>
                   <td className="px-6 py-4">
-                    <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-primary bg-opacity-10 text-primary">
+                    <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-primary bg-opacity-10 text-primary-dark">
                       {destination.category}
                     </span>
                   </td>

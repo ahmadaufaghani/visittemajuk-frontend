@@ -181,7 +181,7 @@ const DestinationDetail: React.FC = () => {
                     {facilities.map((facility, index) => (
                       <span
                         key={index}
-                        className="bg-primary bg-opacity-10 text-primary px-3 py-1 rounded-full text-sm"
+                        className="bg-primary bg-opacity-10 text-primary-dark px-3 py-1 rounded-full text-sm"
                       >
                         {facility}
                       </span>

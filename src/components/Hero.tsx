@@ -51,7 +51,7 @@ const Hero: React.FC<HeroProps> = ({
           {buttonText && buttonLink && (
             <Link
               to={buttonLink}
-              className="inline-flex items-center bg-accent hover:bg-accent-dark text-primary font-medium px-6 py-3 rounded-md shadow-lg transition-all duration-300 transform hover:scale-105 motion-reduce:hover:scale-100"
+              className="inline-flex items-center bg-accent hover:bg-accent-dark text-primary-dark font-medium px-6 py-3 rounded-md shadow-lg transition-all duration-300 transform hover:scale-105 motion-reduce:hover:scale-100"
             >
               {buttonText}
               <ChevronRight className="ml-2 h-5 w-5" />

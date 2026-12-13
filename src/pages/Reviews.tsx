@@ -325,7 +325,7 @@ const Reviews: React.FC = () => {
                       aria-label={`Filter rating ${rating} bintang`}
                       aria-pressed={selectedRating === rating}
                       className={`w-8 h-8 flex items-center justify-center rounded-full ${
-                        selectedRating === rating ? 'bg-primary text-white' : 'bg-gray-100 text-gray-500'
+                        selectedRating === rating ? 'bg-primary text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
                       }`}
                       // A second click on the active rating clears the filter.
                       onClick={() => listQuery.setFilter('rating', selectedRating === rating ? '' : String(rating))}
@@ -528,7 +528,7 @@ const Reviews: React.FC = () => {
                       }}
                       className="w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500"
                     >
-                      <Star className={`h-6 w-6 ${formRating && rating <= formRating ? 'text-accent-dark fill-current' : 'text-gray-400'}`} />
+                      <Star className={`h-6 w-6 ${formRating && rating <= formRating ? 'text-amber-700 fill-current' : 'text-gray-500'}`} />
                     </button>
                   ))}
                 </div>

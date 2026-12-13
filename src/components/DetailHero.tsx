@@ -22,7 +22,7 @@ const DetailHero: React.FC<DetailHeroProps> = ({ imageUrl, category, title }) =>
     <img src={imageUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
     <div className="absolute bottom-0 left-0 w-full px-6 pt-16 pb-6" style={{ backgroundImage: TEXT_SCRIM }}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <span className="bg-accent text-primary font-medium px-3 py-1 rounded-full text-sm">
+        <span className="bg-accent text-primary-dark font-medium px-3 py-1 rounded-full text-sm">
           {category}
         </span>
         <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mt-2 font-heading">

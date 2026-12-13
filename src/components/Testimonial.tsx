@@ -47,7 +47,7 @@ const Testimonial: React.FC<TestimonialProps> = ({
             key={i}
             aria-hidden="true"
             className={`h-5 w-5 ${
-              i < rating ? 'text-accent-dark fill-current' : 'text-gray-300'
+              i < rating ? 'text-amber-700 fill-current' : 'text-gray-500'
             }`}
           />
         ))}

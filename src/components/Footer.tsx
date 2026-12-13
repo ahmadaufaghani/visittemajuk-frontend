@@ -58,7 +58,7 @@ const Footer: React.FC = () => {
                 {brandText}
               </span>
             </div>
-            <p className="text-gray-300">{tagline}</p>
+            <p className="text-green-50">{tagline}</p>
 
             {!isLoadingSocials && safeSocials.length > 0 && (
               <div className="mt-4 flex flex-wrap gap-4">
@@ -71,7 +71,7 @@ const Footer: React.FC = () => {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={social.label || social.platform}
-                      className="text-gray-300 hover:text-accent transition-colors duration-200"
+                      className="text-green-50 hover:text-accent transition-colors duration-200"
                     >
                       <Icon className="h-6 w-6" />
                     </a>
@@ -82,13 +82,13 @@ const Footer: React.FC = () => {
           </div>
 
           <div>
-            <h3 className="text-lg font-semibold mb-4 text-accent">Tautan Cepat</h3>
+            <h3 className="text-lg font-semibold mb-4 text-white">Tautan Cepat</h3>
             <ul className="space-y-2">
               {QuickLinks.map((link) => (
                 <li key={link.to}>
                   <Link
                     to={link.to}
-                    className="text-gray-300 hover:text-accent transition-colors duration-200"
+                    className="text-green-50 hover:text-white hover:underline transition-colors duration-200"
                   >
                     {link.label}
                   </Link>
@@ -98,25 +98,25 @@ const Footer: React.FC = () => {
           </div>
 
           <div>
-            <h3 className="text-lg font-semibold mb-4 text-accent">Kontak Kami</h3>
+            <h3 className="text-lg font-semibold mb-4 text-white">Kontak Kami</h3>
             <div className="space-y-3">
               <div className="flex items-start">
                 <MapPin className="h-5 w-5 shrink-0 text-accent mr-2 mt-1" />
-                <p className="text-gray-300">{address}</p>
+                <p className="text-green-50">{address}</p>
               </div>
               <div className="flex items-center">
                 <Phone className="h-5 w-5 shrink-0 text-accent mr-2" />
-                <p className="text-gray-300">{phone}</p>
+                <p className="text-green-50">{phone}</p>
               </div>
               <div className="flex items-center">
                 <Mail className="h-5 w-5 shrink-0 text-accent mr-2" />
-                <p className="text-gray-300">{email}</p>
+                <p className="text-green-50">{email}</p>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="border-t border-gray-700 mt-8 pt-8 text-center text-gray-300">
+        <div className="border-t border-white/20 mt-8 pt-8 text-center text-green-50">
           <p>&copy; {new Date().getFullYear()} {brandText}. Hak Cipta Dilindungi.</p>
         </div>
       </div>
