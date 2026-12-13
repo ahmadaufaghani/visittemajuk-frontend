@@ -57,6 +57,7 @@ const PhotographyTipList = lazy(
 const PhotographyTipForm = lazy(
   () => import('./pages/admin/photographyTips/PhotographyTipForm'),
 );
+const ReviewBannerPage = lazy(() => import('./pages/admin/reviews/ReviewBannerPage'));
 const ArticleForm = lazy(() => import('./pages/admin/articles/ArticleForm'));
 const ArticleList = lazy(() => import('./pages/admin/articles/ArticleList'));
 
@@ -141,6 +142,7 @@ function App() {
               <Route path="transportations/add" element={<TransportationForm />} />
               <Route path="transportations/edit/:id" element={<TransportationForm />} />
               <Route path="settings" element={<SiteSettingsPage />} />
+              <Route path="reviews" element={<ReviewBannerPage />} />
               <Route path="articles" element={<ArticleList />} />
               <Route path="articles/add" element={<ArticleForm />} />
               <Route path="articles/edit/:id" element={<ArticleForm />} />

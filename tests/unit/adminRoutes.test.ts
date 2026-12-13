@@ -26,6 +26,7 @@ const routes: AdminRoute[] = [
     path: '/admin/photo-spots',
     subMenu: [{ title: 'Tips Fotografi', path: '/admin/photo-spots/photography-tips' }],
   },
+  { title: 'Ulasan', headerTitle: 'Banner Ulasan', path: '/admin/reviews' },
   { title: 'Artikel', path: '/admin/articles' },
 ];
 
@@ -63,6 +64,7 @@ describe('adminHeaderTitle', () => {
       ['/admin/culinary/edit/7', 'Kuliner'],
       ['/admin/photo-spots', 'Spot Foto'],
       ['/admin/photo-spots/add', 'Spot Foto'],
+      ['/admin/reviews', 'Banner Ulasan'],
       ['/admin/articles', 'Artikel'],
       ['/admin/articles/edit/2', 'Artikel'],
     ];
@@ -72,7 +74,7 @@ describe('adminHeaderTitle', () => {
   });
 
   it('keeps the destinations title when a slug equals another module name', () => {
-    for (const slug of ['culinary', 'photo-spots', 'accommodations', 'transportations', 'articles', 'settings']) {
+    for (const slug of ['culinary', 'photo-spots', 'accommodations', 'transportations', 'reviews', 'articles', 'settings']) {
       assert.equal(
         adminHeaderTitle(routes, `/admin/destinations/edit/${slug}`),
         'Manajemen Destinasi',

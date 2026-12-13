@@ -25,6 +25,7 @@ import {
   X,
   KeyRound,
   Settings,
+  MessageSquare,
   Paperclip,
   type LucideIcon,
 } from 'lucide-react';
@@ -80,6 +81,12 @@ const menuItems: ReadonlyArray<AdminRoute & { icon: LucideIcon }> = [
     icon: Camera,
     path: '/admin/photo-spots',
     subMenu: [{ title: 'Tips Fotografi', path: '/admin/photo-spots/photography-tips' }],
+  },
+  {
+    title: 'Ulasan',
+    headerTitle: 'Banner Ulasan',
+    icon: MessageSquare,
+    path: '/admin/reviews',
   },
   { title: 'Artikel', icon: Paperclip, path: '/admin/articles' },
 ];

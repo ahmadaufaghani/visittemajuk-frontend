@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
+import { formatCssBackgroundUrl, isHashAnchorLink } from '../utils/bannerHelpers';
 
 interface HeroProps {
   title?: string | null;
@@ -9,6 +10,9 @@ interface HeroProps {
   buttonText?: string | null;
   buttonLink?: string | null;
 }
+
+const BUTTON_CLASS_NAME =
+  'inline-flex items-center min-h-[44px] bg-accent hover:bg-accent-dark text-primary-dark font-medium px-6 py-3 rounded-md shadow-lg transition-all duration-300 transform hover:scale-105 motion-reduce:hover:scale-100';
 
 const Hero: React.FC<HeroProps> = ({
   title,
@@ -27,12 +31,14 @@ const Hero: React.FC<HeroProps> = ({
     return () => clearTimeout(timer);
   }, []);
 
+  const backgroundImage = formatCssBackgroundUrl(imageUrl);
+
   return (
-    <div className="relative h-screen overflow-hidden">
+    <div className="relative h-screen overflow-hidden bg-primary-dark">
       {/* Background Image */}
       <div
         className="absolute inset-0 w-full h-full bg-cover bg-center"
-        style={{ backgroundImage: `url(${imageUrl})` }}
+        style={backgroundImage ? { backgroundImage } : undefined}
       >
         <div className="absolute inset-0 bg-black bg-opacity-40"></div>
       </div>
@@ -49,13 +55,17 @@ const Hero: React.FC<HeroProps> = ({
           </h1>
           <p className="text-xl md:text-2xl text-gray-200 mb-8">{subtitle ?? ''}</p>
           {buttonText && buttonLink && (
-            <Link
-              to={buttonLink}
-              className="inline-flex items-center bg-accent hover:bg-accent-dark text-primary-dark font-medium px-6 py-3 rounded-md shadow-lg transition-all duration-300 transform hover:scale-105 motion-reduce:hover:scale-100"
-            >
-              {buttonText}
-              <ChevronRight className="ml-2 h-5 w-5" />
-            </Link>
+            isHashAnchorLink(buttonLink) ? (
+              <a href={buttonLink} className={BUTTON_CLASS_NAME}>
+                {buttonText}
+                <ChevronRight className="ml-2 h-5 w-5" aria-hidden="true" />
+              </a>
+            ) : (
+              <Link to={buttonLink} className={BUTTON_CLASS_NAME}>
+                {buttonText}
+                <ChevronRight className="ml-2 h-5 w-5" aria-hidden="true" />
+              </Link>
+            )
           )}
         </div>
       </div>

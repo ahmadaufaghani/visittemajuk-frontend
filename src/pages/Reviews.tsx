@@ -1,15 +1,24 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Hero from '../components/Hero';
 import SectionTitle from '../components/SectionTitle';
 import Testimonial from '../components/Testimonial';
 import { useDestinations } from '../hooks/useDestinations';
 import { ChevronLeft, ChevronRight, Compass, Search, Send, Star } from 'lucide-react';
 import { ClipLoader, PuffLoader } from 'react-spinners';
-import { AddReview} from '../types/review';
+import { AddReview } from '../types/review';
+import type { Banner } from '../types/banner';
 import { createReviews } from '../services/reviewsApi';
+import { getBannerByMenu } from '../services/bannersApi';
 import { useReviews } from '../hooks/useReview';
 import { useApiErrorHandler } from '../hooks/useApiErrorHandler';
 import { useListQueryCorrection, useListQueryParams } from '../hooks/useListQueryParams';
 import dateFormatter from '../utils/dateFormatter';
+import { storageUrl } from '../utils/storageUrl';
+import {
+  REVIEWS_BANNER_FALLBACK,
+  REVIEWS_BANNER_MENU,
+  resolveBannerDisplay,
+} from '../utils/bannerHelpers';
 import toast from 'react-hot-toast';
 import { ApiError } from '../lib/api';
 import { parseRetryAfter } from '../utils/retryAfter';
@@ -64,6 +73,8 @@ const Reviews: React.FC = () => {
   const [formRating, setFormRating] = useState<number | undefined>(undefined);
   const [formReviews, setFormReviews] = useState<string>('');
   const [isLoadingReview, setIsLoadingReview] = useState<boolean>(false);
+  const [banner, setBanner] = useState<Banner | null>(null);
+  const [isLoadingBanner, setIsLoadingBanner] = useState<boolean>(true);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   // Absolute end of the 429 countdown, so delayed timers never fall behind real time.
   const [retryDeadline, setRetryDeadline] = useState<number | null>(null);
@@ -90,6 +101,28 @@ const Reviews: React.FC = () => {
   useEffect(() => {
     latestList.current = { page, reload };
   }, [page, reload]);
+
+  useEffect(() => {
+    let isActive = true;
+
+    getBannerByMenu(REVIEWS_BANNER_MENU)
+      .then((result) => {
+        if (!isActive) return;
+        setBanner(result);
+      })
+      .catch(() => {
+        if (!isActive) return;
+        setBanner(null);
+      })
+      .finally(() => {
+        if (!isActive) return;
+        setIsLoadingBanner(false);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (retryDeadline === null) {
@@ -255,43 +288,42 @@ const Reviews: React.FC = () => {
 
 
   const destinationFieldProps = reviewFieldProps('destination_slug');
+  const bannerDisplay = resolveBannerDisplay(banner, REVIEWS_BANNER_FALLBACK);
 
   return (
-    <div className="pt-16">
-      <section className="bg-primary text-white py-12 sm:py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6">
-            <div>
-              <h1 className="text-3xl sm:text-4xl font-bold font-heading mb-3">
-                Ulasan Pengunjung
-              </h1>
-              <p className="text-green-50 text-base sm:text-lg max-w-2xl">
-                Apa yang mereka katakan tentang pengalaman mereka di Temajuk
-              </p>
-              {!isLoading && !error && !hasActiveFilters && pagination.total > 0 && (
-                <p className="mt-4 inline-flex items-center rounded-full bg-primary-dark px-4 py-1.5 text-sm font-medium text-white">
-                  {pagination.total} ulasan pengunjung
-                </p>
-              )}
-            </div>
-            <div className="shrink-0">
-              <a
-                href="#form-ulasan"
-                className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-md bg-accent hover:bg-accent-dark text-primary-dark font-medium shadow transition-colors duration-200"
-              >
-                Tulis Ulasan
-              </a>
-            </div>
-          </div>
+    <div>
+      {isLoadingBanner ? (
+        <div
+          role="status"
+          aria-busy="true"
+          className="relative h-screen bg-primary-dark"
+        >
+          <span className="sr-only">Memuat banner ulasan...</span>
         </div>
-      </section>
+      ) : (
+        <Hero
+          title={bannerDisplay.title}
+          subtitle={bannerDisplay.subtitle}
+          imageUrl={storageUrl(bannerDisplay.imagePath)}
+          buttonText="Tulis Ulasan"
+          buttonLink="#form-ulasan"
+        />
+      )}
 
       <section className="py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <SectionTitle
-            title="Semua Ulasan"
-            subtitle="Baca pengalaman pengunjung sebelumnya untuk merencanakan liburan Anda di Temajuk"
-          />
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-12">
+            <SectionTitle
+              title="Semua Ulasan"
+              subtitle="Baca pengalaman pengunjung sebelumnya untuk merencanakan liburan Anda di Temajuk"
+              noBottomMargin={true}
+            />
+            {!isLoading && !error && !hasActiveFilters && pagination.total > 0 && (
+              <p className="inline-flex shrink-0 items-center self-start sm:self-auto rounded-full bg-primary-dark px-4 py-1.5 text-sm font-medium text-white">
+                {pagination.total} ulasan pengunjung
+              </p>
+            )}
+          </div>
 
           {/* Search and Filter */}
           <div className="mb-10 mt-6">
