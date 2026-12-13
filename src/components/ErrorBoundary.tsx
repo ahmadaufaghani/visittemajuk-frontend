@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, Suspense, type ErrorInfo, type ReactNode } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useOverlay } from '../contexts/OverlayContext';
 
@@ -103,6 +103,24 @@ export function RouteErrorBoundary({
   );
 }
 
+export function RouteLoadingFallback({ fullHeight = false }: { fullHeight?: boolean }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`flex flex-col items-center justify-center gap-3 px-4 text-center ${
+        fullHeight ? 'min-h-screen' : 'min-h-[50vh] py-24'
+      }`}
+    >
+      <div
+        className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent"
+        aria-hidden="true"
+      />
+      <p className="text-base text-gray-600">Memuat halaman...</p>
+    </div>
+  );
+}
+
 // Pathless layout route that wraps every admin page inside AdminLayout's Outlet.
 // A page that crashes with a dialog open leaves AdminLayout's backdrop up,
 // covering the sidebar and the fallback, so the overlay is closed on error.
@@ -111,7 +129,9 @@ export function AdminRouteErrorBoundary() {
 
   return (
     <RouteErrorBoundary variant="admin" onError={resetOverlay}>
-      <Outlet />
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <Outlet />
+      </Suspense>
     </RouteErrorBoundary>
   );
 }

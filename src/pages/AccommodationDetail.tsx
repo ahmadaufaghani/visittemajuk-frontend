@@ -211,6 +211,7 @@ const AccommodationDetail: React.FC = () => {
                       <img
                         src={storageUrl(gallery.image)}
                         alt={`${accommodation.title} - Gambar ${index + 1}`}
+                        loading="lazy"
                         className="w-full h-64 md:h-96 object-cover rounded-lg"
                       />
                     </div>

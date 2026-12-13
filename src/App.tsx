@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './contexts/AuthContext';
@@ -6,40 +7,58 @@ import { UnsavedChangesProvider } from './contexts/UnsavedChangesContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ProtectedRoute from './components/admin/ProtectedRoute';
-import AdminLayout from './components/admin/AdminLayout';
 import ConfirmDialogHost from './components/ConfirmDialogHost';
-import { AdminRouteErrorBoundary, RouteErrorBoundary } from './components/ErrorBoundary';
+import {
+  AdminRouteErrorBoundary,
+  RouteErrorBoundary,
+  RouteLoadingFallback,
+} from './components/ErrorBoundary';
 import Home from './pages/Home';
-import Destinations from './pages/Destinations';
-import DestinationDetail from './pages/DestinationDetail';
-import Accommodations from './pages/Accommodations';
-import AccommodationDetail from './pages/AccommodationDetail';
-import Transportation from './pages/Transportation';
-import Culinary from './pages/Culinary';
-import CulinaryDetail from './pages/CulinaryDetail';
-import PhotoSpots from './pages/PhotoSpots';
-import PhotoSpotDetail from './pages/PhotoSpotDetail';
-import Reviews from './pages/Reviews';
-import AdminLogin from './pages/admin/AdminLogin';
-import DestinationList from './pages/admin/destinations/DestinationList';
-import DestinationForm from './pages/admin/destinations/DestinationForm';
-import AccommodationList from './pages/admin/accommodations/AccommodationList';
-import AccommodationForm from './pages/admin/accommodations/AccommodationForm';
-import CulinaryList from './pages/admin/culinary/CulinaryList';
-import CulinaryForm from './pages/admin/culinary/CulinaryForm';
-import AdditionalCulinaryList from './pages/admin/additionalCulinary/AdditionalCulinaryList';
-import PhotoSpotList from './pages/admin/photoSpots/PhotoSpotList';
-import PhotoSpotForm from './pages/admin/photoSpots/PhotoSpotForm';
-import TransportationList from './pages/admin/transportations/TransportationList';
-import TransportationForm from './pages/admin/transportations/TransportationForm';
-import AdditionalInformationList from './pages/admin/additionalInformation/AdditionalInformationList';
-import SiteSettingsPage from './pages/admin/Settings/SiteSettingsPage';
-import PhotographyTipList from './pages/admin/photographyTips/PhotographyTipList';
-import PhotographyTipForm from './pages/admin/photographyTips/PhotographyTipForm';
-import ArticleForm from './pages/admin/articles/ArticleForm';
-import ArticleList from './pages/admin/articles/ArticleList';
-import Articles from './pages/Articles';
-import ArticleDetail from './pages/ArticleDetail';
+
+const Destinations = lazy(() => import('./pages/Destinations'));
+const DestinationDetail = lazy(() => import('./pages/DestinationDetail'));
+const Accommodations = lazy(() => import('./pages/Accommodations'));
+const AccommodationDetail = lazy(() => import('./pages/AccommodationDetail'));
+const Transportation = lazy(() => import('./pages/Transportation'));
+const Culinary = lazy(() => import('./pages/Culinary'));
+const CulinaryDetail = lazy(() => import('./pages/CulinaryDetail'));
+const PhotoSpots = lazy(() => import('./pages/PhotoSpots'));
+const PhotoSpotDetail = lazy(() => import('./pages/PhotoSpotDetail'));
+const Reviews = lazy(() => import('./pages/Reviews'));
+const Articles = lazy(() => import('./pages/Articles'));
+const ArticleDetail = lazy(() => import('./pages/ArticleDetail'));
+
+const AdminLogin = lazy(() => import('./pages/admin/AdminLogin'));
+const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
+const DestinationList = lazy(() => import('./pages/admin/destinations/DestinationList'));
+const DestinationForm = lazy(() => import('./pages/admin/destinations/DestinationForm'));
+const AccommodationList = lazy(() => import('./pages/admin/accommodations/AccommodationList'));
+const AccommodationForm = lazy(() => import('./pages/admin/accommodations/AccommodationForm'));
+const CulinaryList = lazy(() => import('./pages/admin/culinary/CulinaryList'));
+const CulinaryForm = lazy(() => import('./pages/admin/culinary/CulinaryForm'));
+const AdditionalCulinaryList = lazy(
+  () => import('./pages/admin/additionalCulinary/AdditionalCulinaryList'),
+);
+const PhotoSpotList = lazy(() => import('./pages/admin/photoSpots/PhotoSpotList'));
+const PhotoSpotForm = lazy(() => import('./pages/admin/photoSpots/PhotoSpotForm'));
+const TransportationList = lazy(
+  () => import('./pages/admin/transportations/TransportationList'),
+);
+const TransportationForm = lazy(
+  () => import('./pages/admin/transportations/TransportationForm'),
+);
+const AdditionalInformationList = lazy(
+  () => import('./pages/admin/additionalInformation/AdditionalInformationList'),
+);
+const SiteSettingsPage = lazy(() => import('./pages/admin/Settings/SiteSettingsPage'));
+const PhotographyTipList = lazy(
+  () => import('./pages/admin/photographyTips/PhotographyTipList'),
+);
+const PhotographyTipForm = lazy(
+  () => import('./pages/admin/photographyTips/PhotographyTipForm'),
+);
+const ArticleForm = lazy(() => import('./pages/admin/articles/ArticleForm'));
+const ArticleList = lazy(() => import('./pages/admin/articles/ArticleList'));
 
 function App() {
   return (
@@ -52,21 +71,23 @@ function App() {
               <Navbar />
               <main className="flex-grow">
                 <RouteErrorBoundary variant="public">
-                  <Routes>
-                    <Route path="/" element={<Home />} />
-                    <Route path="/destinasi" element={<Destinations />} />
-                    <Route path="/destinasi/:slug" element={<DestinationDetail />} />
-                    <Route path="/akomodasi" element={<Accommodations />} />
-                    <Route path="/akomodasi/:id" element={<AccommodationDetail />} />
-                    <Route path="/transportasi" element={<Transportation />} />
-                    <Route path="/kuliner" element={<Culinary />} />
-                    <Route path="/kuliner/:id" element={<CulinaryDetail />} />
-                    <Route path="/foto" element={<PhotoSpots />} />
-                    <Route path="/foto/:id" element={<PhotoSpotDetail />} />
-                    <Route path="/ulasan" element={<Reviews />} />
-                    <Route path="/artikel" element={<Articles />} />
-                    <Route path="/artikel/:slug" element={<ArticleDetail />} />
-                  </Routes>
+                  <Suspense fallback={<RouteLoadingFallback />}>
+                    <Routes>
+                      <Route path="/" element={<Home />} />
+                      <Route path="/destinasi" element={<Destinations />} />
+                      <Route path="/destinasi/:slug" element={<DestinationDetail />} />
+                      <Route path="/akomodasi" element={<Accommodations />} />
+                      <Route path="/akomodasi/:id" element={<AccommodationDetail />} />
+                      <Route path="/transportasi" element={<Transportation />} />
+                      <Route path="/kuliner" element={<Culinary />} />
+                      <Route path="/kuliner/:id" element={<CulinaryDetail />} />
+                      <Route path="/foto" element={<PhotoSpots />} />
+                      <Route path="/foto/:id" element={<PhotoSpotDetail />} />
+                      <Route path="/ulasan" element={<Reviews />} />
+                      <Route path="/artikel" element={<Articles />} />
+                      <Route path="/artikel/:slug" element={<ArticleDetail />} />
+                    </Routes>
+                  </Suspense>
                 </RouteErrorBoundary>
               </main>
               <Footer />
@@ -74,12 +95,25 @@ function App() {
           } />
 
           {/* Admin Routes without Navbar and Footer */}
-          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route
+            path="/admin/login"
+            element={
+              <RouteErrorBoundary variant="admin">
+                <Suspense fallback={<RouteLoadingFallback fullHeight />}>
+                  <AdminLogin />
+                </Suspense>
+              </RouteErrorBoundary>
+            }
+          />
           <Route path="/admin/*" element={
             <ProtectedRoute>
               <UnsavedChangesProvider>
                 <OverlayProvider>
-                  <AdminLayout />
+                  <RouteErrorBoundary variant="admin">
+                    <Suspense fallback={<RouteLoadingFallback fullHeight />}>
+                      <AdminLayout />
+                    </Suspense>
+                  </RouteErrorBoundary>
                 </OverlayProvider>
               </UnsavedChangesProvider>
             </ProtectedRoute>

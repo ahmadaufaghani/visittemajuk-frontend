@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Hero from '../components/Hero';
 import SectionTitle from '../components/SectionTitle';
 import Testimonial from '../components/Testimonial';
 import { useDestinations } from '../hooks/useDestinations';
@@ -255,13 +254,37 @@ const Reviews: React.FC = () => {
   }
 
 
+  const destinationFieldProps = reviewFieldProps('destination_slug');
+
   return (
-    <div>
-      <Hero
-        title="Ulasan Pengunjung"
-        subtitle="Apa yang mereka katakan tentang pengalaman mereka di Temajuk"
-        imageUrl="https://images.pexels.com/photos/6203792/pexels-photo-6203792.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1"
-      />
+    <div className="pt-16">
+      <section className="bg-primary text-white py-12 sm:py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6">
+            <div>
+              <h1 className="text-3xl sm:text-4xl font-bold font-heading mb-3">
+                Ulasan Pengunjung
+              </h1>
+              <p className="text-green-50 text-base sm:text-lg max-w-2xl">
+                Apa yang mereka katakan tentang pengalaman mereka di Temajuk
+              </p>
+              {!isLoading && !error && !hasActiveFilters && pagination.total > 0 && (
+                <p className="mt-4 inline-flex items-center rounded-full bg-primary-dark px-4 py-1.5 text-sm font-medium text-white">
+                  {pagination.total} ulasan pengunjung
+                </p>
+              )}
+            </div>
+            <div className="shrink-0">
+              <a
+                href="#form-ulasan"
+                className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-md bg-accent hover:bg-accent-dark text-primary-dark font-medium shadow transition-colors duration-200"
+              >
+                Tulis Ulasan
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <section className="py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -292,7 +315,7 @@ const Reviews: React.FC = () => {
                   id="destination-filter"
                   name="destination"
                   aria-label="Filter destinasi"
-                  className="w-full px-4 py-2 rounded-md border-2 border-gray-200 focus:border-primary focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  className="w-full px-4 py-2 rounded-md border-2 border-gray-200 bg-white focus:border-primary focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed"
                   value={filters.destination}
                   disabled={!isDestinationListReady}
                   onChange={(event) => listQuery.setFilter('destination', event.target.value)}
@@ -317,14 +340,14 @@ const Reviews: React.FC = () => {
 
               <div className="w-full md:w-auto md:shrink-0 flex items-center">
                 <span className="mr-4 text-gray-700">Rating:</span>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {[5, 4, 3, 2, 1].map((rating) => (
                     <button
                       key={rating}
                       type="button"
                       aria-label={`Filter rating ${rating} bintang`}
                       aria-pressed={selectedRating === rating}
-                      className={`w-8 h-8 flex items-center justify-center rounded-full ${
+                      className={`w-11 h-11 flex items-center justify-center rounded-full ${
                         selectedRating === rating ? 'bg-primary text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
                       }`}
                       // A second click on the active rating clears the filter.
@@ -436,7 +459,7 @@ const Reviews: React.FC = () => {
 
 
       {/* Submit Review Section */}
-      <section className="py-16 bg-gray-50">
+      <section id="form-ulasan" className="py-16 bg-gray-50 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionTitle
             title="Bagikan Pengalaman Anda"
@@ -474,7 +497,8 @@ const Reviews: React.FC = () => {
                 </label>
                 <select
                   id="destination"
-                  {...reviewFieldProps('destination_slug')}
+                  {...destinationFieldProps}
+                  className={`${destinationFieldProps.className} bg-white disabled:bg-gray-100 disabled:cursor-not-allowed`}
                   value={formDestination}
                   disabled={!isDestinationListReady}
                   onChange={(event) => {
@@ -526,7 +550,7 @@ const Reviews: React.FC = () => {
                         setFormRating(rating);
                         clearFieldError('rating');
                       }}
-                      className="w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500"
+                      className="w-11 h-11 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500"
                     >
                       <Star className={`h-6 w-6 ${formRating && rating <= formRating ? 'text-amber-700 fill-current' : 'text-gray-500'}`} />
                     </button>
@@ -571,7 +595,7 @@ const Reviews: React.FC = () => {
                 {isLoadingReview ?
                 <>
                   <ClipLoader
-                    color={"#ffff"}
+                    color={"#ffffff"}
                     loading={isLoadingReview}
                     size={20}
                     className="mr-2"

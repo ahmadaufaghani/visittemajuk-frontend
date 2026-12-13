@@ -4,8 +4,9 @@ import { MapPin, Phone, Mail, Instagram, Facebook, Twitter, Youtube, Music2, AtS
 import { useFooterSocials } from '../hooks/useFooterSocials';
 import { useSiteSettings } from '../hooks/useSiteSettings';
 import { toSafeHttpUrl } from '../utils/safeHttpUrl';
+import { toMailtoHref, toTelHref } from '../utils/contactLinks';
 
-const FALLBACK_TAGLINE = 'Jelajahi keindahan alam Temajuk, destinasi wisata eksotis di ujung barat Indonesia.';
+const FALLBACK_TAGLINE = 'Jelajahi keindahan alam Temajuk, destinasi wisata eksotis di ujung barat laut Kalimantan.';
 const FALLBACK_BRAND_TEXT = 'Visit Temajuk';
 const FALLBACK_ADDRESS = 'Temajuk, Kecamatan Paloh, Kabupaten Sambas, Kalimantan Barat, Indonesia';
 const FALLBACK_PHONE = '+62 8123 4567 890';
@@ -42,6 +43,8 @@ const Footer: React.FC = () => {
   const address = contact?.address?.trim() || FALLBACK_ADDRESS;
   const phone = contact?.phone?.trim() || FALLBACK_PHONE;
   const email = contact?.email?.trim() || FALLBACK_EMAIL;
+  const phoneHref = toTelHref(phone);
+  const emailHref = toMailtoHref(email);
   const safeSocials = socials.flatMap((social) => {
     const safeUrl = toSafeHttpUrl(social.url);
     return safeUrl ? [{ ...social, safeUrl }] : [];
@@ -106,11 +109,29 @@ const Footer: React.FC = () => {
               </div>
               <div className="flex items-center">
                 <Phone className="h-5 w-5 shrink-0 text-accent mr-2" />
-                <p className="text-green-50">{phone}</p>
+                {phoneHref ? (
+                  <a
+                    href={phoneHref}
+                    className="text-green-50 hover:text-white hover:underline transition-colors duration-200"
+                  >
+                    {phone}
+                  </a>
+                ) : (
+                  <p className="text-green-50">{phone}</p>
+                )}
               </div>
               <div className="flex items-center">
                 <Mail className="h-5 w-5 shrink-0 text-accent mr-2" />
-                <p className="text-green-50">{email}</p>
+                {emailHref ? (
+                  <a
+                    href={emailHref}
+                    className="text-green-50 hover:text-white hover:underline transition-colors duration-200"
+                  >
+                    {email}
+                  </a>
+                ) : (
+                  <p className="text-green-50">{email}</p>
+                )}
               </div>
             </div>
           </div>

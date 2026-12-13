@@ -485,6 +485,7 @@ const DestinationList: React.FC = () => {
             <tbody className="bg-white divide-y divide-gray-200">
               {destinations.map((destination) => {
                 const openHours = truncateText(destination.openHours, OPEN_HOURS_MAX_LENGTH);
+                const destinationLabel = destination.title?.trim() || destination.id;
 
                 return (
                 <tr key={destination.id} className="hover:bg-gray-50">
@@ -520,29 +521,33 @@ const DestinationList: React.FC = () => {
                     {openHours}
                   </td>
                   <td className="px-6 py-4 text-right text-sm font-medium">
-                    <div className="flex justify-end space-x-2">
+                    <div className="flex items-center justify-end gap-1">
                       <Link
                         to={`/destinasi/${encodeURIComponent(destination.id)}`}
                         state={{ fromAdmin: true }}
-                        className="text-blue-600 hover:text-blue-900 p-1"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-md text-blue-600 hover:text-blue-900"
+                        aria-label={`Lihat destinasi "${destinationLabel}"`}
                         title="Lihat"
                       >
-                        <Eye className="h-4 w-4" />
+                        <Eye className="h-4 w-4" aria-hidden="true" />
                       </Link>
                       <Link
                         to={`/admin/destinations/edit/${encodeURIComponent(destination.id)}`}
                         state={{ fromAdmin: true }}
-                        className="text-indigo-600 hover:text-indigo-900 p-1"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-md text-indigo-600 hover:text-indigo-900"
+                        aria-label={`Edit destinasi "${destinationLabel}"`}
                         title="Edit"
                       >
-                        <Edit className="h-4 w-4" />
+                        <Edit className="h-4 w-4" aria-hidden="true" />
                       </Link>
                       <button
+                        type="button"
                         onClick={() => handleDelete(destination.id)}
-                        className="text-red-600 hover:text-red-900 p-1"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-md text-red-600 hover:text-red-900"
+                        aria-label={`Hapus destinasi "${destinationLabel}"`}
                         title="Hapus"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
                   </td>

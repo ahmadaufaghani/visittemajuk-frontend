@@ -839,7 +839,7 @@ const SiteSettingsPage: React.FC = () => {
             href="/"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 rounded-md shadow-sm transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] text-sm font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 rounded-md shadow-sm transition-colors"
           >
             <ExternalLink className="h-4 w-4" />
             <span>Lihat Situs</span>
@@ -866,7 +866,7 @@ const SiteSettingsPage: React.FC = () => {
                   tabIndex={isActive ? 0 : -1}
                   onClick={() => setActiveTab(key)}
                   onKeyDown={(event) => handleTabKeyDown(key, event)}
-                  className={`inline-flex items-center gap-2 px-4 py-1.5 text-sm font-medium rounded ${
+                  className={`inline-flex items-center gap-2 whitespace-nowrap px-3 sm:px-4 py-1.5 min-h-[44px] text-sm font-medium rounded ${
                     isActive ? 'bg-primary text-white' : 'text-gray-700'
                   }`}
                 >
@@ -1112,8 +1112,8 @@ const SiteSettingsPage: React.FC = () => {
                   ) : (
                     <div className="divide-y divide-gray-200">
                       {features.map((feature, index) => (
-                        <div key={index} className="flex items-start gap-4 py-3">
-                          <div className="flex-1">
+                        <div key={index} className="flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4 py-3">
+                          <div className="flex-1 min-w-0">
                             <p className="font-medium text-gray-800">{feature.title}</p>
                             <p className="text-sm text-gray-600 line-clamp-2">{feature.body}</p>
                             {(() => {
@@ -1132,16 +1132,16 @@ const SiteSettingsPage: React.FC = () => {
                               ) : null;
                             })()}
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
                             <button
                               type="button"
                               onClick={() => moveFeature(index, 'up')}
                               disabled={index === 0}
                               aria-label={`Pindahkan keunggulan "${feature.title || index + 1}" ke atas`}
                               title="Naik"
-                              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                              className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-2.5 py-2 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                             >
-                              <ArrowUp className="h-3.5 w-3.5" />
+                              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>Naik</span>
                             </button>
                             <button
@@ -1150,17 +1150,27 @@ const SiteSettingsPage: React.FC = () => {
                               disabled={index === features.length - 1}
                               aria-label={`Pindahkan keunggulan "${feature.title || index + 1}" ke bawah`}
                               title="Turun"
-                              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                              className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-2.5 py-2 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                             >
-                              <ArrowDown className="h-3.5 w-3.5" />
+                              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>Turun</span>
                             </button>
-                            <button type="button" onClick={() => openFeatureForm(index)}
+                            <button
+                              type="button"
+                              onClick={() => openFeatureForm(index)}
                               aria-label={`Edit keunggulan "${feature.title || index + 1}"`}
-                              className="text-primary hover:text-primary-dark"><Edit className="h-4 w-4" /></button>
-                            <button type="button" onClick={() => deleteFeature(index)}
+                              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-md text-primary hover:text-primary-dark"
+                            >
+                              <Edit className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteFeature(index)}
                               aria-label={`Hapus keunggulan "${feature.title || index + 1}"`}
-                              className="text-red-600 hover:text-red-800"><Trash2 className="h-4 w-4" /></button>
+                              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-md text-red-600 hover:text-red-800"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
                           </div>
                         </div>
                       ))}
@@ -1428,11 +1438,25 @@ const SiteSettingsPage: React.FC = () => {
                           <SocialUrlCell url={s.url} />
                         </td>
                         <td className="px-3 py-2 text-sm text-gray-700">{s.order}</td>
-                        <td className="px-3 py-2 text-sm text-right">
-                          <button type="button" onClick={() => openSocialForm(s)}
-                            className="text-primary hover:text-primary-dark mr-2"><Edit className="h-4 w-4 inline" /> Edit</button>
-                          <button type="button" onClick={() => handleSocialDelete(s.id)}
-                            className="text-red-600 hover:text-red-800"><Trash2 className="h-4 w-4 inline" /> Hapus</button>
+                        <td className="px-3 py-2 text-sm text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openSocialForm(s)}
+                              className="inline-flex min-h-[44px] items-center gap-1 px-2.5 rounded-md text-primary hover:text-primary-dark"
+                            >
+                              <Edit className="h-4 w-4" aria-hidden="true" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSocialDelete(s.id)}
+                              className="inline-flex min-h-[44px] items-center gap-1 px-2.5 rounded-md text-red-600 hover:text-red-800"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              <span>Hapus</span>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1473,8 +1497,13 @@ const SiteSettingsPage: React.FC = () => {
               <h3 id="feature-form-title" className="text-lg font-semibold text-gray-800">
                 {featureIndex !== null ? 'Edit Keunggulan' : 'Tambah Keunggulan'}
               </h3>
-              <button type="button" onClick={closeFeatureForm} aria-label="Tutup">
-                <X className="h-5 w-5 text-gray-400 hover:text-gray-600" />
+              <button
+                type="button"
+                onClick={closeFeatureForm}
+                aria-label="Tutup"
+                className="h-11 w-11 -mr-2 inline-flex items-center justify-center rounded-md text-gray-400 hover:text-gray-600"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
             <form
@@ -1509,7 +1538,7 @@ const SiteSettingsPage: React.FC = () => {
                 <p id="feature-icon-label" className="block text-sm font-medium text-gray-700 mb-2">
                   Ikon: <span className="font-normal text-gray-600">{getFeatureIconLabel(featureForm.icon)}</span>
                 </p>
-                <div role="group" aria-labelledby="feature-icon-label" className="grid grid-cols-7 gap-2">
+                <div role="group" aria-labelledby="feature-icon-label" className="grid grid-cols-4 sm:grid-cols-7 gap-2">
                   {FEATURE_ICONS.map((iconName) => {
                     const Icon = ICON_COMPONENTS[iconName];
                     const iconLabel = getFeatureIconLabel(iconName);
@@ -1520,7 +1549,7 @@ const SiteSettingsPage: React.FC = () => {
                         type="button"
                         onClick={() => setFeatureForm({ ...featureForm, icon: iconName })}
                         aria-pressed={isSelected}
-                        className={`flex items-center justify-center p-3 rounded-lg border-2 transition-all ${
+                        className={`flex min-h-[44px] items-center justify-center p-3 rounded-lg border-2 transition-all ${
                           isSelected
                             ? 'border-primary bg-primary/10 text-primary'
                             : 'border-gray-200 text-gray-500 hover:border-gray-300 hover:bg-gray-50'
@@ -1564,9 +1593,14 @@ const SiteSettingsPage: React.FC = () => {
               <h3 id="social-form-title" className="text-lg font-semibold text-gray-800">
                 {editingSocialId !== null ? 'Edit Media Sosial' : 'Tambah Media Sosial'}
               </h3>
-              <button type="button" onClick={closeSocialForm} disabled={isSocialSaving} aria-label="Tutup"
-                className="disabled:opacity-60 disabled:cursor-not-allowed">
-                <X className="h-5 w-5 text-gray-400 hover:text-gray-600" />
+              <button
+                type="button"
+                onClick={closeSocialForm}
+                disabled={isSocialSaving}
+                aria-label="Tutup"
+                className="h-11 w-11 -mr-2 inline-flex items-center justify-center rounded-md text-gray-400 hover:text-gray-600 disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleSocialSubmit} className="px-6 py-5 space-y-4">

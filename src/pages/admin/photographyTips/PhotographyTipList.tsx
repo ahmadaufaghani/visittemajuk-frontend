@@ -140,23 +140,25 @@ const PhotographyTipList: React.FC = () => {
                         <div className="text-sm text-gray-500">{tip.order}</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <Link
-                          to={`/admin/photo-spots/photography-tips/edit/${tip.id}`}
-                          className="text-indigo-600 hover:text-indigo-900 mr-4"
-                          aria-label={`Edit tips "${tipLabel}"`}
-                          title="Edit"
-                        >
-                          <Edit className="h-4 w-4 inline" aria-hidden="true" />
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(tip.id)}
-                          className="text-red-600 hover:text-red-900"
-                          aria-label={`Hapus tips "${tipLabel}"`}
-                          title="Hapus"
-                        >
-                          <Trash2 className="h-4 w-4 inline" aria-hidden="true" />
-                        </button>
+                        <div className="flex items-center justify-end gap-1">
+                          <Link
+                            to={`/admin/photo-spots/photography-tips/edit/${tip.id}`}
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-md text-indigo-600 hover:text-indigo-900"
+                            aria-label={`Edit tips "${tipLabel}"`}
+                            title="Edit"
+                          >
+                            <Edit className="h-4 w-4" aria-hidden="true" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(tip.id)}
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-md text-red-600 hover:text-red-900"
+                            aria-label={`Hapus tips "${tipLabel}"`}
+                            title="Hapus"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

@@ -1,5 +1,4 @@
 // DOM-free route matching for the admin layout's sidebar and topbar title.
-import { normalizePathname } from './unsavedChanges.ts';
 
 const ADMIN_INDEX_PATH = '/admin';
 const ADMIN_FALLBACK_TITLE = 'Admin Panel';
@@ -16,7 +15,11 @@ export interface AdminRoute {
   subMenu?: readonly AdminRoute[];
 }
 
-function matchesPath(pathname: string, path: string): boolean {
+function normalizeAdminPath(pathname: string): string {
+  return pathname.replace(/\/+$/, '').toLowerCase() || '/';
+}
+
+function matchesNormalizedPath(pathname: string, path: string): boolean {
   return pathname === path || pathname.startsWith(`${path}/`);
 }
 
@@ -29,19 +32,22 @@ function findAdminRoute(
   routes: readonly AdminRoute[],
   pathname: string,
 ): AdminRoute | undefined {
-  const normalized = normalizePathname(pathname);
+  const normalized = normalizeAdminPath(pathname);
   if (normalized === ADMIN_INDEX_PATH) {
     return routes.find((route) => route.isIndex);
   }
 
   let best: AdminRoute | undefined;
+  let bestLength = -1;
   for (const route of routes) {
     for (const candidate of [route, ...(route.subMenu ?? [])]) {
+      const candidatePath = normalizeAdminPath(candidate.path);
       if (
-        matchesPath(normalized, candidate.path) &&
-        (!best || candidate.path.length > best.path.length)
+        matchesNormalizedPath(normalized, candidatePath) &&
+        candidatePath.length > bestLength
       ) {
         best = candidate;
+        bestLength = candidatePath.length;
       }
     }
   }

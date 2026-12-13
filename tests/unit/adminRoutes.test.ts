@@ -39,6 +39,17 @@ describe('adminHeaderTitle', () => {
     assert.equal(adminHeaderTitle(routes, '/admin/settings/'), 'Beranda & Footer');
   });
 
+  it('matches routes case-insensitively and ignores multiple trailing slashes', () => {
+    assert.equal(adminHeaderTitle(routes, '/admin/Culinary'), 'Kuliner');
+    assert.equal(adminHeaderTitle(routes, '/ADMIN/Settings/'), 'Beranda & Footer');
+    assert.equal(adminHeaderTitle(routes, '/ADMIN/Settings///'), 'Beranda & Footer');
+    assert.equal(adminHeaderTitle(routes, '/Admin///'), 'Manajemen Destinasi');
+    assert.equal(
+      adminHeaderTitle(routes, '/ADMIN/Photo-Spots/Photography-Tips/Edit/4//'),
+      'Tips Fotografi',
+    );
+  });
+
   it('gives one title per module route, including add and edit', () => {
     const cases: Array<[string, string]> = [
       ['/admin/settings', 'Beranda & Footer'],
@@ -106,6 +117,20 @@ describe('isAdminRouteActive', () => {
     assert.equal(isAdminRouteActive(routes, settings, '/admin/settings/'), true);
   });
 
+  it('matches active routes case-insensitively and with multiple trailing slashes', () => {
+    assert.equal(isAdminRouteActive(routes, culinary, '/admin/Culinary'), true);
+    assert.equal(isAdminRouteActive(routes, settings, '/ADMIN/Settings///'), true);
+    assert.equal(isAdminRouteActive(routes, destinations, '/ADMIN//'), true);
+    assert.equal(
+      isAdminRouteActive(routes, photographyTips, '/ADMIN/Photo-Spots/Photography-Tips//'),
+      true,
+    );
+    assert.equal(
+      isAdminRouteActive(routes, photoSpots, '/ADMIN/Photo-Spots/Photography-Tips//'),
+      true,
+    );
+  });
+
   it('highlights only Destinasi when a destination slug equals a module name', () => {
     const pathname = '/admin/destinations/edit/culinary';
     assert.equal(isAdminRouteActive(routes, destinations, pathname), true);
@@ -163,5 +188,20 @@ describe('openedSubMenuAfterNavigation', () => {
   it('leaves the submenu closed on a module route without a submenu route', () => {
     assert.equal(openedSubMenuAfterNavigation(routes, '/admin/photo-spots', CLOSED), CLOSED);
     assert.equal(openedSubMenuAfterNavigation(routes, '/admin/photo-spots/add', CLOSED), CLOSED);
+  });
+
+  it('opens and keeps the right submenu for uppercase paths and multiple trailing slashes', () => {
+    assert.equal(
+      openedSubMenuAfterNavigation(routes, '/ADMIN/Photo-Spots/Photography-Tips///', CLOSED),
+      PHOTO_SPOTS,
+    );
+    assert.equal(
+      openedSubMenuAfterNavigation(routes, '/admin/Culinary/Additional//', TRANSPORTATIONS),
+      CULINARY,
+    );
+    assert.equal(
+      openedSubMenuAfterNavigation(routes, '/admin/Culinary/Edit/7/', CULINARY),
+      CULINARY,
+    );
   });
 });

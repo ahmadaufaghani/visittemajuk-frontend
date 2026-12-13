@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Hero from '../components/Hero';
 import SectionTitle from '../components/SectionTitle';
@@ -24,6 +24,7 @@ import {
 import { useReviews } from '../hooks/useReview';
 import dateFormatter from '../utils/dateFormatter';
 import { usePhotoSpots } from '../hooks/usePhotoSpots';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useSiteSettings } from '../hooks/useSiteSettings';
 import {
   resolveHomeSectionTitle,
@@ -45,8 +46,14 @@ function formatAccommodationPrice(accommodation: { minPrice: number; maxPrice: n
   return `${formatRupiah(accommodation.minPrice)} - ${formatRupiah(accommodation.maxPrice)}`;
 }
 
+function capitalize(value: string): string {
+  return value ? value.charAt(0).toUpperCase() + value.slice(1) : value;
+}
+
 const Home: React.FC = () => {
-  const [isLoaded, setIsLoaded] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
+  const [isIntroVisible, setIsIntroVisible] = useState(prefersReducedMotion);
+  const introSectionRef = useRef<HTMLElement | null>(null);
 
   const {
     settings,
@@ -76,15 +83,44 @@ const Home: React.FC = () => {
   const { accommodations, isLoading: isLoadingAccommodations, error: accommodationsError } =
     useAccommodations({ params: { perPage: 6 } });
 
-  const { reviews, isLoading: isLoadingReviews, error: reviewsError } = useReviews();
+  const { reviews, isLoading: isLoadingReviews, error: reviewsError } = useReviews({
+    params: { perPage: 4 },
+  });
 
   const { photoSpots, isLoading: isLoadingPhotoSpots, error: photoSpotsError } =
     usePhotoSpots({ params: { perPage: 3 } });
 
+  const isIntroMounted = !isLoadingSettings && !settingsError && Boolean(hero) && Boolean(intro);
+  const showIntro = isIntroVisible || prefersReducedMotion;
+
   useEffect(() => {
-    const timer = setTimeout(() => setIsLoaded(true), 100);
-    return () => clearTimeout(timer);
-  }, []);
+    if (!isIntroMounted || isIntroVisible) {
+      return;
+    }
+
+    if (prefersReducedMotion || typeof IntersectionObserver === 'undefined') {
+      setIsIntroVisible(true);
+      return;
+    }
+
+    const target = introSectionRef.current;
+    if (!target) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsIntroVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.1 },
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [isIntroMounted, isIntroVisible, prefersReducedMotion]);
 
   const displayedDestinations = destinations.slice(0, 6);
   const displayedAccommodations = accommodations.slice(0, 6);
@@ -161,12 +197,12 @@ const Home: React.FC = () => {
       />
 
       {intro && (
-        <section className="py-16 bg-white overflow-x-clip">
+        <section ref={introSectionRef} className="py-16 bg-white overflow-x-clip">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
               <div
                 className={`transition-all duration-1000 ease-out transform motion-reduce:transition-none motion-reduce:translate-x-0 ${
-                  isLoaded ? 'translate-x-0 opacity-100' : '-translate-x-10 opacity-0'
+                  showIntro ? 'translate-x-0 opacity-100' : '-translate-x-10 opacity-0'
                 }`}
               >
                 <h2 className="text-3xl md:text-4xl font-bold text-gray-800 mb-4 font-heading">
@@ -183,12 +219,13 @@ const Home: React.FC = () => {
               </div>
               <div
                 className={`transition-all duration-1000 ease-out transform motion-reduce:transition-none motion-reduce:translate-x-0 ${
-                  isLoaded ? 'translate-x-0 opacity-100' : 'translate-x-10 opacity-0'
+                  showIntro ? 'translate-x-0 opacity-100' : 'translate-x-10 opacity-0'
                 } delay-300`}
               >
                 <img
                   src={storageUrl(intro.image)}
                   alt="Temajuk"
+                  loading="lazy"
                   className="rounded-lg shadow-lg w-full h-auto object-cover"
                 />
               </div>
@@ -334,7 +371,7 @@ const Home: React.FC = () => {
                     description={accommodation.description}
                     imageUrl={storageUrl(accommodation.image)}
                     link="/akomodasi"
-                    category={accommodation.category}
+                    category={capitalize(accommodation.category)}
                     price={formatAccommodationPrice(accommodation)}
                   />
                 </div>
@@ -388,6 +425,7 @@ const Home: React.FC = () => {
                   <img
                     src={storageUrl(resolvedTransportCta.image)}
                     alt="Transportasi Temajuk"
+                    loading="lazy"
                     className="rounded-lg shadow-lg w-full h-auto object-cover"
                   />
                 </div>

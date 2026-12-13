@@ -202,6 +202,7 @@ const PhotoSpots: React.FC = () => {
                     <img
                       src={storageUrl(tip.image)}
                       alt={tip.title}
+                      loading="lazy"
                       className="w-full h-48 object-cover rounded-md mb-4"
                     />
                   ) : null}

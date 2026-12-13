@@ -8,7 +8,6 @@ import {
   shouldInterceptNavigationClick,
 } from '../../utils/unsavedChanges';
 import {
-  adminHeaderTitle,
   isAdminRouteActive,
   openedSubMenuAfterNavigation,
   type AdminRoute,
@@ -257,7 +256,7 @@ const AdminLayout: React.FC = () => {
           <div className="flex items-center">
             <MapPin className="h-8 w-8 text-primary" />
             <div className="ml-3">
-              <h1 className="text-xl font-bold text-gray-800">Admin Panel</h1>
+              <p className="text-xl font-bold text-gray-800">Admin Panel</p>
               <p className="text-sm text-gray-600">Visit Temajuk</p>
             </div>
           </div>
@@ -287,11 +286,12 @@ const AdminLayout: React.FC = () => {
                     aria-expanded={idOpenedSubMenu === index}
                     aria-label={`Buka submenu ${item.title}`}
                     onClick={() => setIdOpenedSubMenu((prev) => (prev === index ? 0 : index))}
+                    className="h-11 w-11 -my-2 -mr-2 inline-flex items-center justify-center rounded-md"
                   >
                     {idOpenedSubMenu === index ? (
-                      <ChevronUp className="h-4 w-4" />
+                      <ChevronUp className="h-4 w-4" aria-hidden="true" />
                     ) : (
-                      <ChevronDown className="h-4 w-4" />
+                      <ChevronDown className="h-4 w-4" aria-hidden="true" />
                     )}
                   </button>
                 ) : null}
@@ -322,28 +322,29 @@ const AdminLayout: React.FC = () => {
         </nav>
 
         <div className="shrink-0 w-64 p-6 border-t border-gray-200 bg-white">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-800">{user?.username}</p>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-gray-800 truncate">{user?.username}</p>
               <p className="text-xs text-gray-600">Administrator</p>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsChangePasswordOpen(true)}
-                className="p-2 text-gray-600 hover:text-primary transition-colors duration-200"
+                className="h-11 w-11 inline-flex items-center justify-center rounded-md text-gray-600 hover:text-primary transition-colors duration-200"
                 title="Ganti Password"
                 aria-label="Ganti Password"
               >
-                <KeyRound className="h-5 w-5" />
+                <KeyRound className="h-5 w-5" aria-hidden="true" />
               </button>
               <button
+                type="button"
                 onClick={handleLogoutClick}
-                className="p-2 text-gray-600 hover:text-red-600 transition-colors duration-200"
+                className="h-11 w-11 inline-flex items-center justify-center rounded-md text-gray-600 hover:text-red-600 transition-colors duration-200"
                 title="Logout"
                 aria-label="Logout"
               >
-                <LogOut className="h-5 w-5" />
+                <LogOut className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -351,7 +352,7 @@ const AdminLayout: React.FC = () => {
       </div>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="bg-white shadow-sm border-b border-gray-200">
+        <header className="bg-white shadow-sm border-b border-gray-200 xl:hidden">
           <div className="flex items-center gap-4 px-6 py-4">
             <button
               ref={drawerOpenerRef}
@@ -364,9 +365,7 @@ const AdminLayout: React.FC = () => {
             >
               <Menu className="h-6 w-6" aria-hidden="true" />
             </button>
-            <h2 className="text-2xl font-semibold text-gray-800">
-              {adminHeaderTitle(menuItems, location.pathname)}
-            </h2>
+            <span className="text-lg font-semibold text-gray-800">Admin Panel</span>
           </div>
         </header>
 

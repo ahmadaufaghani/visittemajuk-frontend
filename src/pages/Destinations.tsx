@@ -92,7 +92,7 @@ const Destinations: React.FC = () => {
               <select
                 id="category-destinations"
                 name="category"
-                className="w-full md:w-auto px-4 py-2 rounded-md border-2 border-gray-200 focus:border-primary focus:outline-none"
+                className="w-full md:w-auto px-4 py-2 rounded-md border-2 border-gray-200 bg-white focus:border-primary focus:outline-none"
                 value={filters.category}
                 onChange={(e) => listQuery.setFilter('category', e.target.value)}
               >
