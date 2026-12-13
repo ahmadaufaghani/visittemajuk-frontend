@@ -1,15 +1,38 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, X, MapPin } from 'lucide-react';
+import { isNavbarRouteActive } from '../utils/navbarRoutes';
+
+const DESKTOP_NAV_MIN_WIDTH_PX = 768;
+const MOBILE_MENU_ID = 'navbar-mobile-menu';
+
+const MOBILE_NAV_LINKS = [
+  { to: '/', label: 'Beranda' },
+  { to: '/destinasi', label: 'Destinasi' },
+  { to: '/akomodasi', label: 'Akomodasi' },
+  { to: '/transportasi', label: 'Transportasi' },
+  { to: '/kuliner', label: 'Kuliner' },
+  { to: '/foto', label: 'Spot Foto' },
+  { to: '/ulasan', label: 'Ulasan' },
+] as const;
+
+const DESKTOP_NAV_LINKS = [
+  ...MOBILE_NAV_LINKS,
+  { to: '/artikel', label: 'Artikel' },
+] as const;
 
 const Navbar: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const location = useLocation();
-  const id = location.pathname.split("/")[2];
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   const toggleMenu = () => {
-    setIsOpen(!isOpen);
+    setIsOpen((prev) => !prev);
+  };
+
+  const closeMenu = () => {
+    setIsOpen(false);
   };
 
   useEffect(() => {
@@ -27,9 +50,48 @@ const Navbar: React.FC = () => {
     };
   }, []);
 
-  const isActive = (path: string) => {
-    return location.pathname === path;
-  };
+  useEffect(() => {
+    setIsOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) {
+        return;
+      }
+
+      setIsOpen(false);
+      menuButtonRef.current?.focus();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(
+      `(min-width: ${DESKTOP_NAV_MIN_WIDTH_PX}px)`
+    );
+
+    const handleMediaChange = (event: MediaQueryListEvent) => {
+      if (event.matches) {
+        setIsOpen(false);
+      }
+    };
+
+    mediaQuery.addEventListener('change', handleMediaChange);
+    return () => {
+      mediaQuery.removeEventListener('change', handleMediaChange);
+    };
+  }, []);
+
+  const isActive = (path: string) => isNavbarRouteActive(location.pathname, path);
 
   return (
     <nav
@@ -40,8 +102,8 @@ const Navbar: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center">
           <div className="flex items-center">
-            <Link to="/" className="flex items-center">
-              <MapPin className="h-8 w-8 text-primary" />
+            <Link to="/" className="flex items-center" onClick={closeMenu}>
+              <MapPin className="h-8 w-8 text-primary" aria-hidden="true" />
               <span className="ml-2 text-xl font-bold text-primary font-heading">
                 Visit Temajuk
               </span>
@@ -50,188 +112,70 @@ const Navbar: React.FC = () => {
 
           {/* Desktop Menu */}
           <div className="hidden md:flex space-x-8">
-            <Link
-              to="/"
-              aria-current={isActive('/') ? 'page' : undefined}
-              className={`${
-                isActive('/') 
-                  ? 'text-primary font-medium border-b-2 border-primary' 
-                  : 'text-gray-700 hover:text-primary'
-              } transition-colors duration-200`}
-            >
-              Beranda
-            </Link>
-            <Link
-              to="/destinasi"
-              aria-current={isActive(id ? `/destinasi/${id}` : '/destinasi') ? 'page' : undefined}
-              className={`${
-                isActive(id ? `/destinasi/${id}` : '/destinasi')
-                  ? 'text-primary font-medium border-b-2 border-primary' 
-                  : 'text-gray-700 hover:text-primary'
-              } transition-colors duration-200`}
-            >
-              Destinasi
-            </Link>
-            <Link
-              to="/akomodasi"
-              aria-current={isActive(id ? `/akomodasi/${id}` : '/akomodasi') ? 'page' : undefined}
-              className={`${
-                isActive(id ? `/akomodasi/${id}` : '/akomodasi') 
-                  ? 'text-primary font-medium border-b-2 border-primary' 
-                  : 'text-gray-700 hover:text-primary'
-              } transition-colors duration-200`}
-            >
-              Akomodasi
-            </Link> 
-            <Link
-              to="/transportasi"
-              aria-current={isActive('/transportasi') ? 'page' : undefined}
-              className={`${
-                isActive('/transportasi') 
-                  ? 'text-primary font-medium border-b-2 border-primary' 
-                  : 'text-gray-700 hover:text-primary'
-              } transition-colors duration-200`}
-            >
-              Transportasi
-            </Link>
-            <Link
-              to="/kuliner"
-              aria-current={isActive(id ? `/kuliner/${id}` : '/kuliner') ? 'page' : undefined}
-              className={`${
-                isActive(id ? `/kuliner/${id}` : '/kuliner') 
-                  ? 'text-primary font-medium border-b-2 border-primary' 
-                  : 'text-gray-700 hover:text-primary'
-              } transition-colors duration-200`}
-            >
-              Kuliner
-            </Link>
-            <Link
-              to="/foto"
-              aria-current={isActive('/foto') ? 'page' : undefined}
-              className={`${
-                isActive('/foto') 
-                  ? 'text-primary font-medium border-b-2 border-primary' 
-                  : 'text-gray-700 hover:text-primary'
-              } transition-colors duration-200`}
-            >
-              Spot Foto
-            </Link>
-            <Link
-              to="/ulasan"
-              aria-current={isActive('/ulasan') ? 'page' : undefined}
-              className={`${
-                isActive('/ulasan') 
-                  ? 'text-primary font-medium border-b-2 border-primary' 
-                  : 'text-gray-700 hover:text-primary'
-              } transition-colors duration-200`}
-            >
-              Ulasan
-            </Link>
-            <Link
-              to="/artikel"
-              aria-current={isActive(id ? `/artikel/${id}` : '/artikel') ? 'page' : undefined}
-              className={`${
-                isActive(id ? `/artikel/${id}` : '/artikel') 
-                  ? 'text-primary font-medium border-b-2 border-primary' 
-                  : 'text-gray-700 hover:text-primary'
-              } transition-colors duration-200`}
-            >
-              Artikel
-            </Link>
+            {DESKTOP_NAV_LINKS.map(({ to, label }) => {
+              const active = isActive(to);
+              return (
+                <Link
+                  key={to}
+                  to={to}
+                  aria-current={active ? 'page' : undefined}
+                  className={`${
+                    active
+                      ? 'text-primary font-medium border-b-2 border-primary'
+                      : 'text-gray-700 hover:text-primary'
+                  } transition-colors duration-200`}
+                >
+                  {label}
+                </Link>
+              );
+            })}
           </div>
 
           {/* Mobile menu button */}
           <div className="md:hidden flex items-center">
             <button
+              ref={menuButtonRef}
+              type="button"
               onClick={toggleMenu}
-              className="text-gray-700 hover:text-primary focus:outline-none"
+              aria-label={isOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+              aria-expanded={isOpen}
+              aria-controls={MOBILE_MENU_ID}
+              className="h-11 w-11 inline-flex items-center justify-center rounded-md -my-1.5 -mr-2.5 text-gray-700 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               {isOpen ? (
-                <X className="h-6 w-6" />
+                <X className="h-6 w-6" aria-hidden="true" />
               ) : (
-                <Menu className="h-6 w-6" />
+                <Menu className="h-6 w-6" aria-hidden="true" />
               )}
             </button>
           </div>
         </div>
 
         {/* Mobile Menu */}
-        {isOpen && (
-          <div className="md:hidden">
+        <div id={MOBILE_MENU_ID} className="md:hidden" hidden={!isOpen}>
+          {isOpen && (
             <div className="px-2 pt-2 pb-3 space-y-1 bg-white rounded-md shadow-lg mt-2">
-              <Link
-                to="/"
-                aria-current={isActive('/') ? 'page' : undefined}
-                className={`${
-                  isActive('/') ? 'bg-primary text-white' : 'text-gray-700 hover:bg-gray-50'
-                } block px-3 py-2 rounded-md text-base font-medium`}
-                onClick={toggleMenu}
-              >
-                Beranda
-              </Link>
-              <Link
-                to="/destinasi"
-                aria-current={isActive(id ? `/destinasi/${id}` : '/destinasi') ? 'page' : undefined}
-                className={`${
-                  isActive(id ? `/destinasi/${id}` : '/destinasi')  ? 'bg-primary text-white' : 'text-gray-700 hover:bg-gray-50'
-                } block px-3 py-2 rounded-md text-base font-medium`}
-                onClick={toggleMenu}
-              >
-                Destinasi
-              </Link>
-              <Link
-                to="/akomodasi"
-                aria-current={isActive(id ? `/akomodasi/${id}` : '/akomodasi') ? 'page' : undefined}
-                className={`${
-                  isActive(id ? `/akomodasi/${id}` : '/akomodasi')  ? 'bg-primary text-white' : 'text-gray-700 hover:bg-gray-50'
-                } block px-3 py-2 rounded-md text-base font-medium`}
-                onClick={toggleMenu}
-              >
-                Akomodasi
-              </Link>
-              <Link
-                to="/transportasi"
-                aria-current={isActive('/transportasi') ? 'page' : undefined}
-                className={`${
-                  isActive('/transportasi') ? 'bg-primary text-white' : 'text-gray-700 hover:bg-gray-50'
-                } block px-3 py-2 rounded-md text-base font-medium`}
-                onClick={toggleMenu}
-              >
-                Transportasi
-              </Link>
-              <Link
-                to="/kuliner"
-                aria-current={isActive(id ? `/kuliner/${id}` : '/kuliner') ? 'page' : undefined}
-                className={`${
-                  isActive(id ? `/kuliner/${id}` : '/kuliner') ? 'bg-primary text-white' : 'text-gray-700 hover:bg-gray-50'
-                } block px-3 py-2 rounded-md text-base font-medium`}
-                onClick={toggleMenu}
-              >
-                Kuliner
-              </Link>
-              <Link
-                to="/foto"
-                aria-current={isActive(id ? `/foto/${id}` : '/foto') ? 'page' : undefined}
-                className={`${
-                  isActive(id ? `/foto/${id}` : '/foto') ? 'bg-primary text-white' : 'text-gray-700 hover:bg-gray-50'
-                } block px-3 py-2 rounded-md text-base font-medium`}
-                onClick={toggleMenu}
-              >
-                Spot Foto
-              </Link>
-              <Link
-                to="/ulasan"
-                aria-current={isActive('/ulasan') ? 'page' : undefined}
-                className={`${
-                  isActive('/ulasan') ? 'bg-primary text-white' : 'text-gray-700 hover:bg-gray-50'
-                } block px-3 py-2 rounded-md text-base font-medium`}
-                onClick={toggleMenu}
-              >
-                Ulasan
-              </Link>
+              {MOBILE_NAV_LINKS.map(({ to, label }) => {
+                const active = isActive(to);
+                return (
+                  <Link
+                    key={to}
+                    to={to}
+                    aria-current={active ? 'page' : undefined}
+                    className={`${
+                      active
+                        ? 'bg-primary text-white'
+                        : 'text-gray-700 hover:bg-gray-50'
+                    } block px-3 py-2 rounded-md text-base font-medium`}
+                    onClick={closeMenu}
+                  >
+                    {label}
+                  </Link>
+                );
+              })}
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </nav>
   );
