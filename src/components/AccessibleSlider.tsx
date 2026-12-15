@@ -16,12 +16,52 @@ interface AccessibleSliderProps {
   // Accessible name of the carousel region.
   label: string;
   settings: Settings;
+  // Section or gallery heading, rendered at the start of the header row.
+  heading: React.ReactNode;
+  // Optional link placed after the controls, such as "Lihat Semua".
+  headerAction?: React.ReactNode;
+  // Alignment and spacing of the header row, e.g. 'items-end mb-12'.
+  headerClassName?: string;
   className?: string;
   children: React.ReactNode;
 }
 
+interface SliderHeaderProps {
+  heading: React.ReactNode;
+  controls?: React.ReactNode;
+  action?: React.ReactNode;
+  className?: string;
+}
+
 const CONTROL_BUTTON_CLASS =
-  'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-gray-500 bg-white text-gray-800 transition-colors duration-200 hover:bg-gray-100 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-primary';
+  'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-gray-800 shadow-sm ring-1 ring-gray-300 transition-colors duration-200 hover:bg-gray-100 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-primary';
+
+// Header row shared by the slider and by the states that render no slider (loading,
+// error, empty), so the heading and action keep the same place in both. The controls
+// come before the action in the DOM, which keeps the pause button the first Tab stop
+// inside the carousel region, as the WAI-ARIA carousel pattern asks.
+export const SliderHeader: React.FC<SliderHeaderProps> = ({
+  heading,
+  controls,
+  action,
+  className,
+}) => (
+  <div className={`flex flex-wrap justify-between gap-4 ${className ?? ''}`}>
+    {heading}
+    {(controls || action) && (
+      // With both controls and an action, the group takes a full row below 1024 px, where the
+      // heading and the group do not reliably fit on one line, so the action can sit at the far
+      // right; controls alone stay beside the heading.
+      <div className={`flex items-center gap-2 ${controls && action ? 'w-full lg:w-auto' : ''}`}>
+        {controls}
+        {controls && action && (
+          <span aria-hidden="true" className="mx-2 hidden h-6 w-px bg-gray-300 lg:block" />
+        )}
+        {action && <div className={controls ? 'ml-auto lg:ml-0' : undefined}>{action}</div>}
+      </div>
+    )}
+  </div>
+);
 
 function subscribeToResize(onChange: () => void): () => void {
   window.addEventListener('resize', onChange);
@@ -31,6 +71,9 @@ function subscribeToResize(onChange: () => void): () => void {
 const AccessibleSlider: React.FC<AccessibleSliderProps> = ({
   label,
   settings,
+  heading,
+  headerAction,
+  headerClassName,
   className,
   children,
 }) => {
@@ -66,7 +109,6 @@ const AccessibleSlider: React.FC<AccessibleSliderProps> = ({
   const canAutoplay = canSlide && Boolean(effectiveSettings.autoplay);
   const showArrows = canSlide && Boolean(effectiveSettings.arrows);
   const dotCount = canSlide ? getSliderDotCount(slideCount, effectiveSettings) : 0;
-  const showControls = showArrows || dotCount > 0;
 
   const slidesToScroll = effectiveSlidesToScroll;
   const rawDotIndex = Math.floor(currentSlide / slidesToScroll);
@@ -209,19 +251,48 @@ const AccessibleSlider: React.FC<AccessibleSliderProps> = ({
       onFocus={handleFocus}
       className={regionClassName}
     >
-      {hasAutoplayControl && (
-        <div className="mb-2 flex justify-end">
-          <button
-            ref={pauseButtonRef}
-            type="button"
-            onClick={toggleAutoplay}
-            aria-label={isPlaying ? 'Jeda slide otomatis' : 'Putar slide otomatis'}
-            className={CONTROL_BUTTON_CLASS}
-          >
-            <AutoplayIcon className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </div>
-      )}
+      <SliderHeader
+        heading={heading}
+        action={headerAction}
+        className={headerClassName}
+        controls={
+          hasAutoplayControl || showArrows ? (
+            <>
+              {hasAutoplayControl && (
+                <button
+                  ref={pauseButtonRef}
+                  type="button"
+                  onClick={toggleAutoplay}
+                  aria-label={isPlaying ? 'Jeda slide otomatis' : 'Putar slide otomatis'}
+                  className={CONTROL_BUTTON_CLASS}
+                >
+                  <AutoplayIcon className="h-5 w-5" aria-hidden="true" />
+                </button>
+              )}
+              {showArrows && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => sliderRef.current?.slickPrev()}
+                    aria-label="Slide sebelumnya"
+                    className={CONTROL_BUTTON_CLASS}
+                  >
+                    <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sliderRef.current?.slickNext()}
+                    aria-label="Slide berikutnya"
+                    className={CONTROL_BUTTON_CLASS}
+                  >
+                    <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </>
+              )}
+            </>
+          ) : undefined
+        }
+      />
       {isUnslick ? (
         <div className="regular slider">{children}</div>
       ) : (
@@ -237,54 +308,30 @@ const AccessibleSlider: React.FC<AccessibleSliderProps> = ({
           </Slider>
         </div>
       )}
-      {showControls && (
-        <div className="mt-4 flex items-center justify-between gap-2">
-          {showArrows && (
-            <button
-              type="button"
-              onClick={() => sliderRef.current?.slickPrev()}
-              aria-label="Slide sebelumnya"
-              className={CONTROL_BUTTON_CLASS}
-            >
-              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-            </button>
-          )}
-          {dotCount > 0 && (
-            <ul className="flex min-w-0 flex-1 flex-wrap items-center justify-center">
-              {Array.from({ length: dotCount }, (_, index) => {
-                const isActive = index === activeDotIndex;
-                return (
-                  <li key={index}>
-                    <button
-                      type="button"
-                      onClick={() => sliderRef.current?.slickGoTo(index * slidesToScroll)}
-                      aria-label={`Tampilkan slide ${index + 1}`}
-                      aria-current={isActive ? 'true' : undefined}
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`rounded-full transition-colors duration-200 ${
-                          isActive ? 'h-3 w-3 bg-primary' : 'h-2.5 w-2.5 bg-gray-500'
-                        }`}
-                      />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {showArrows && (
-            <button
-              type="button"
-              onClick={() => sliderRef.current?.slickNext()}
-              aria-label="Slide berikutnya"
-              className={CONTROL_BUTTON_CLASS}
-            >
-              <ChevronRight className="h-5 w-5" aria-hidden="true" />
-            </button>
-          )}
-        </div>
+      {dotCount > 0 && (
+        <ul className="mt-4 flex flex-wrap items-center justify-center">
+          {Array.from({ length: dotCount }, (_, index) => {
+            const isActive = index === activeDotIndex;
+            return (
+              <li key={index}>
+                <button
+                  type="button"
+                  onClick={() => sliderRef.current?.slickGoTo(index * slidesToScroll)}
+                  aria-label={`Tampilkan slide ${index + 1}`}
+                  aria-current={isActive ? 'true' : undefined}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`rounded-full transition-colors duration-200 ${
+                      isActive ? 'h-3 w-3 bg-primary' : 'h-2.5 w-2.5 bg-gray-500'
+                    }`}
+                  />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );

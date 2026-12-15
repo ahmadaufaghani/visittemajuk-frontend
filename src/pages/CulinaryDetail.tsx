@@ -5,7 +5,7 @@ import {Culinary} from "../types/culinary";
 import { getCulinary } from '../services/culinariesApi';
 import { useAuth } from '../contexts/authContextValue';
 import { storageUrl } from '../utils/storageUrl';
-import { createGallerySliderSettings } from '../utils/sliderSettings';
+import { createGallerySliderSettings, GALLERY_SLIDER_HEADER_CLASS } from '../utils/sliderSettings';
 import AccessibleSlider from '../components/AccessibleSlider';
 import { toGoogleMapsEmbedUrl } from '../utils/locationMapUrl';
 import { useApiErrorHandler } from '../hooks/useApiErrorHandler';
@@ -137,12 +137,13 @@ const CulinaryDetail: React.FC = () => {
 
             {/* Gallery */}
             <div className="bg-white p-6 rounded-lg shadow-md">
-              <h2 className="text-2xl font-bold text-gray-800 mb-4">Galeri</h2>
               {detailCulinary && culinaryGalleries.length > 0 ? (
                 <AccessibleSlider
                   label={`Galeri ${detailCulinary.title}`}
                   settings={sliderSettings}
                   className="gallery-slider mb-6"
+                  heading={<h2 className="text-2xl font-bold text-gray-800">Galeri</h2>}
+                  headerClassName={GALLERY_SLIDER_HEADER_CLASS}
                 >
                   {culinaryGalleries.map((item, index) => (
                     <div key={index} className="p-1">
@@ -156,7 +157,10 @@ const CulinaryDetail: React.FC = () => {
                   ))}
                 </AccessibleSlider>
               ) : (
-                <p className="text-gray-500">Galeri belum tersedia.</p>
+                <>
+                  <h2 className="text-2xl font-bold text-gray-800 mb-4">Galeri</h2>
+                  <p className="text-gray-500">Galeri belum tersedia.</p>
+                </>
               )}
             </div>
           </div>

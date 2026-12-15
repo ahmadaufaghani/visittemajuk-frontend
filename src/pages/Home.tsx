@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Hero from '../components/Hero';
 import SectionTitle from '../components/SectionTitle';
 import Card from '../components/Card';
-import AccessibleSlider from '../components/AccessibleSlider';
+import AccessibleSlider, { SliderHeader } from '../components/AccessibleSlider';
 import Testimonial from '../components/Testimonial';
 import { useAccommodations } from '../hooks/useAccommodations';
 import { useDestinations } from '../hooks/useDestinations';
@@ -48,6 +48,22 @@ function formatAccommodationPrice(accommodation: { minPrice: number; maxPrice: n
 
 function capitalize(value: string): string {
   return value ? value.charAt(0).toUpperCase() + value.slice(1) : value;
+}
+
+// Header row of the Home sections with a slider: heading on the left, then the slider
+// controls and the "Lihat Semua" link on the right.
+const HOME_SLIDER_HEADER_CLASS = 'items-end mb-12';
+
+function SeeAllLink({ to }: { to: string }) {
+  return (
+    <Link
+      to={to}
+      className="text-primary hover:text-primary-dark font-medium flex items-center transition-colors duration-200"
+    >
+      Lihat Semua
+      <ChevronRight className="ml-1 h-5 w-5" />
+    </Link>
+  );
 }
 
 const Home: React.FC = () => {
@@ -129,6 +145,28 @@ const Home: React.FC = () => {
   const destinationSliderSettings = createSliderSettings(displayedDestinations.length, 3);
   const accommodationSliderSettings = createSliderSettings(displayedAccommodations.length, 3);
   const testimonialSliderSettings = createSliderSettings(featuredReviews.length, 2);
+
+  const destinationsHeading = (
+    <SectionTitle
+      noBottomMargin
+      title={resolveHomeSectionTitle(titles, 'destinations')}
+      subtitle="Jelajahi tempat-tempat menarik di Temajuk"
+    />
+  );
+  const accommodationsHeading = (
+    <SectionTitle
+      noBottomMargin
+      title={resolveHomeSectionTitle(titles, 'accommodations')}
+      subtitle="Temukan penginapan nyaman untuk liburan Anda"
+    />
+  );
+  const testimonialsHeading = (
+    <SectionTitle
+      noBottomMargin
+      title={resolveHomeSectionTitle(titles, 'testimonials')}
+      subtitle="Apa kata mereka tentang pengalaman di Temajuk"
+    />
+  );
 
   if (isLoadingSettings) {
     return (
@@ -263,38 +301,14 @@ const Home: React.FC = () => {
 
       <section className="py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap justify-between items-end gap-4 mb-12">
-            <SectionTitle
-              noBottomMargin
-              title={resolveHomeSectionTitle(titles, 'destinations')}
-              subtitle="Jelajahi tempat-tempat menarik di Temajuk"
-            />
-            <Link
-              to="/destinasi"
-              className="text-primary hover:text-primary-dark font-medium flex items-center transition-colors duration-200"
-            >
-              Lihat Semua
-              <ChevronRight className="ml-1 h-5 w-5" />
-            </Link>
-          </div>
-
-          {isLoadingDestinations && (
-            <div className="text-center py-8">
-              <p className="text-gray-500">Memuat destinasi...</p>
-            </div>
-          )}
-
-          {!isLoadingDestinations && destinationsError && (
-            <div className="text-center py-8">
-              <p className="text-red-600">{destinationsError}</p>
-            </div>
-          )}
-
           {!isLoadingDestinations && !destinationsError && displayedDestinations.length > 0 ? (
             <AccessibleSlider
               label={resolveHomeSectionTitle(titles, 'destinations')}
               settings={destinationSliderSettings}
               className="destination-slider"
+              heading={destinationsHeading}
+              headerAction={<SeeAllLink to="/destinasi" />}
+              headerClassName={HOME_SLIDER_HEADER_CLASS}
             >
               {displayedDestinations.map((destination) => (
                 <div key={destination.id} className="px-2">
@@ -310,7 +324,25 @@ const Home: React.FC = () => {
                 </div>
               ))}
             </AccessibleSlider>
-          ) : null}
+          ) : (
+            <SliderHeader
+              heading={destinationsHeading}
+              action={<SeeAllLink to="/destinasi" />}
+              className={HOME_SLIDER_HEADER_CLASS}
+            />
+          )}
+
+          {isLoadingDestinations && (
+            <div className="text-center py-8">
+              <p className="text-gray-500">Memuat destinasi...</p>
+            </div>
+          )}
+
+          {!isLoadingDestinations && destinationsError && (
+            <div className="text-center py-8">
+              <p className="text-red-600">{destinationsError}</p>
+            </div>
+          )}
 
           {!isLoadingDestinations && !destinationsError && displayedDestinations.length === 0 && (
             <div className="flex flex-col items-center justify-center py-12">
@@ -330,38 +362,14 @@ const Home: React.FC = () => {
 
       <section className="py-16 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap justify-between items-end gap-4 mb-12">
-            <SectionTitle
-              noBottomMargin
-              title={resolveHomeSectionTitle(titles, 'accommodations')}
-              subtitle="Temukan penginapan nyaman untuk liburan Anda"
-            />
-            <Link
-              to="/akomodasi"
-              className="text-primary hover:text-primary-dark font-medium flex items-center transition-colors duration-200"
-            >
-              Lihat Semua
-              <ChevronRight className="ml-1 h-5 w-5" />
-            </Link>
-          </div>
-
-          {isLoadingAccommodations && (
-            <div className="text-center py-8">
-              <p className="text-gray-500">Memuat akomodasi...</p>
-            </div>
-          )}
-
-          {!isLoadingAccommodations && accommodationsError && (
-            <div className="text-center py-8">
-              <p className="text-red-600">{accommodationsError}</p>
-            </div>
-          )}
-
           {!isLoadingAccommodations && !accommodationsError && displayedAccommodations.length > 0 ? (
             <AccessibleSlider
               label={resolveHomeSectionTitle(titles, 'accommodations')}
               settings={accommodationSliderSettings}
               className="accommodation-slider"
+              heading={accommodationsHeading}
+              headerAction={<SeeAllLink to="/akomodasi" />}
+              headerClassName={HOME_SLIDER_HEADER_CLASS}
             >
               {displayedAccommodations.map((accommodation) => (
                 <div key={accommodation.id} className="px-2">
@@ -377,7 +385,25 @@ const Home: React.FC = () => {
                 </div>
               ))}
             </AccessibleSlider>
-          ) : null}
+          ) : (
+            <SliderHeader
+              heading={accommodationsHeading}
+              action={<SeeAllLink to="/akomodasi" />}
+              className={HOME_SLIDER_HEADER_CLASS}
+            />
+          )}
+
+          {isLoadingAccommodations && (
+            <div className="text-center py-8">
+              <p className="text-gray-500">Memuat akomodasi...</p>
+            </div>
+          )}
+
+          {!isLoadingAccommodations && accommodationsError && (
+            <div className="text-center py-8">
+              <p className="text-red-600">{accommodationsError}</p>
+            </div>
+          )}
 
           {!isLoadingAccommodations && !accommodationsError && displayedAccommodations.length === 0 && (
             <div className="flex flex-col items-center justify-center py-12">
@@ -498,38 +524,14 @@ const Home: React.FC = () => {
 
       <section className="py-16 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap justify-between items-end gap-4 mb-12">
-            <SectionTitle
-              noBottomMargin
-              title={resolveHomeSectionTitle(titles, 'testimonials')}
-              subtitle="Apa kata mereka tentang pengalaman di Temajuk"
-            />
-            <Link
-              to="/ulasan"
-              className="text-primary hover:text-primary-dark font-medium flex items-center transition-colors duration-200"
-            >
-              Lihat Semua
-              <ChevronRight className="ml-1 h-5 w-5" />
-            </Link>
-          </div>
-
-          {isLoadingReviews && (
-            <div className="text-center py-8">
-              <p className="text-gray-500">Memuat ulasan...</p>
-            </div>
-          )}
-
-          {!isLoadingReviews && reviewsError && (
-            <div className="text-center py-8">
-              <p className="text-red-600">{reviewsError}</p>
-            </div>
-          )}
-
           {!isLoadingReviews && !reviewsError && featuredReviews.length > 0 ? (
             <AccessibleSlider
               label={resolveHomeSectionTitle(titles, 'testimonials')}
               settings={testimonialSliderSettings}
               className="testimonial-slider"
+              heading={testimonialsHeading}
+              headerAction={<SeeAllLink to="/ulasan" />}
+              headerClassName={HOME_SLIDER_HEADER_CLASS}
             >
               {featuredReviews.map((review) => (
                 <div key={`${review.id}-div`} className="px-2 my-6">
@@ -543,7 +545,25 @@ const Home: React.FC = () => {
                 </div>
               ))}
             </AccessibleSlider>
-          ) : null}
+          ) : (
+            <SliderHeader
+              heading={testimonialsHeading}
+              action={<SeeAllLink to="/ulasan" />}
+              className={HOME_SLIDER_HEADER_CLASS}
+            />
+          )}
+
+          {isLoadingReviews && (
+            <div className="text-center py-8">
+              <p className="text-gray-500">Memuat ulasan...</p>
+            </div>
+          )}
+
+          {!isLoadingReviews && reviewsError && (
+            <div className="text-center py-8">
+              <p className="text-red-600">{reviewsError}</p>
+            </div>
+          )}
 
           {!isLoadingReviews && !reviewsError && featuredReviews.length === 0 && (
             <div className="flex flex-col items-center justify-center py-12">

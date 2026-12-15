@@ -7,7 +7,7 @@ import {
   type DestinationLoadState,
 } from '../utils/destinationLoad';
 import { storageUrl } from '../utils/storageUrl';
-import { createGallerySliderSettings } from '../utils/sliderSettings';
+import { createGallerySliderSettings, GALLERY_SLIDER_HEADER_CLASS } from '../utils/sliderSettings';
 import AccessibleSlider from '../components/AccessibleSlider';
 import { toLocationMapLink } from '../utils/locationMapUrl';
 import { destinationReviewsPath } from '../utils/destinationLinks';
@@ -222,12 +222,13 @@ const DestinationDetail: React.FC = () => {
             </div>
 
             <div className="bg-white p-6 rounded-lg shadow-md">
-              <h2 className="text-2xl font-bold text-gray-800 mb-4">Galeri</h2>
               {galleries.length > 0 ? (
                 <AccessibleSlider
                   label={`Galeri ${destination.title}`}
                   settings={sliderSettings}
                   className="gallery-slider mb-6"
+                  heading={<h2 className="text-2xl font-bold text-gray-800">Galeri</h2>}
+                  headerClassName={GALLERY_SLIDER_HEADER_CLASS}
                 >
                   {galleries.map((gallery, index) => (
                     <div key={gallery.id} className="p-1">
@@ -241,7 +242,10 @@ const DestinationDetail: React.FC = () => {
                   ))}
                 </AccessibleSlider>
               ) : (
-                <p className="text-gray-500">Galeri belum tersedia.</p>
+                <>
+                  <h2 className="text-2xl font-bold text-gray-800 mb-4">Galeri</h2>
+                  <p className="text-gray-500">Galeri belum tersedia.</p>
+                </>
               )}
             </div>
           </div>

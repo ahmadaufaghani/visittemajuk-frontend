@@ -43,6 +43,10 @@ export function createSliderSettings(itemCount: number, desktopSlidesToShow: num
   };
 }
 
+// Header row of the detail-page galleries: the "Galeri" heading and the slider controls
+// share one centered row. Tailwind scans src/**/*.ts, so the classes here are generated.
+export const GALLERY_SLIDER_HEADER_CLASS = 'items-center mb-4';
+
 // imageCount is the number of images actually rendered, fallback image included.
 export function createGallerySliderSettings(imageCount: number): Settings {
   return {

@@ -4,7 +4,7 @@ import { getAccommodation } from '../services/accommodationsApi';
 import type { Accommodation } from '../types/accommodation';
 import { MapPin, Phone, Globe, Bed, ArrowLeft } from 'lucide-react';
 import { storageUrl } from '../utils/storageUrl';
-import { createGallerySliderSettings } from '../utils/sliderSettings';
+import { createGallerySliderSettings, GALLERY_SLIDER_HEADER_CLASS } from '../utils/sliderSettings';
 import AccessibleSlider from '../components/AccessibleSlider';
 
 const AccommodationDetail: React.FC = () => {
@@ -200,11 +200,12 @@ const AccommodationDetail: React.FC = () => {
             {/* Gallery */}
             {accommodation.accomodation_galleries.length > 0 && (
               <div className="bg-white p-6 rounded-lg shadow-md">
-                <h2 className="text-2xl font-bold text-gray-800 mb-4">Galeri</h2>
                 <AccessibleSlider
                   label={`Galeri ${accommodation.title}`}
                   settings={sliderSettings}
                   className="gallery-slider mb-6"
+                  heading={<h2 className="text-2xl font-bold text-gray-800">Galeri</h2>}
+                  headerClassName={GALLERY_SLIDER_HEADER_CLASS}
                 >
                   {accommodation.accomodation_galleries.map((gallery, index) => (
                     <div key={gallery.id} className="p-1">
