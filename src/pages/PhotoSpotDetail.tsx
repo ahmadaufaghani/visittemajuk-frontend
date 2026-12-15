@@ -4,7 +4,7 @@ import { ArrowLeft, Camera, Clock, CornerDownRight, MapPin, RotateCcw } from 'lu
 import { useAuth } from '../contexts/authContextValue';
 import { getPhotoSpot } from '../services/photoSpotsApi';
 import { storageUrl } from '../utils/storageUrl';
-import { createGallerySliderSettings } from '../utils/sliderSettings';
+import { createGallerySliderSettings, GALLERY_SLIDER_HEADER_CLASS } from '../utils/sliderSettings';
 import AccessibleSlider from '../components/AccessibleSlider';
 import { toGoogleMapsEmbedUrl } from '../utils/locationMapUrl';
 import {
@@ -178,11 +178,12 @@ const PhotoSpotDetail: React.FC = () => {
 
             {/* Gallery */}
             <div className="bg-white p-6 rounded-lg shadow-md">
-              <h2 className="text-2xl font-bold text-gray-800 mb-4">Galeri</h2>
               <AccessibleSlider
                 label={`Galeri ${photoSpot.title}`}
                 settings={sliderSettings}
                 className="gallery-slider mb-6"
+                heading={<h2 className="text-2xl font-bold text-gray-800">Galeri</h2>}
+                headerClassName={GALLERY_SLIDER_HEADER_CLASS}
               >
                 {galleryImages.map((image, index) => (
                   <div key={index} className="p-1">
