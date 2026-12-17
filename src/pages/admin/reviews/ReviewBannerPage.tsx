@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, ExternalLink, RefreshCw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, MoveUpRight, RefreshCw } from 'lucide-react';
+import { PuffLoader } from 'react-spinners';
 import { useAuth } from '../../../contexts/authContextValue';
 import { useUnsavedChanges } from '../../../contexts/unsavedChangesContextValue';
 import { useApiErrorHandler } from '../../../hooks/useApiErrorHandler';
@@ -75,21 +77,18 @@ const ReviewBannerPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">Banner Halaman Ulasan</h1>
-          <p className="text-sm text-gray-600 mt-1">
-            Atur judul, deskripsi, dan gambar pembuka yang tampil di bagian atas halaman Ulasan.
-          </p>
-        </div>
-        <a
-          href="/ulasan"
+        <h1 className="text-2xl font-bold text-gray-800">Manajemen Ulasan</h1>
+        <Link
+          to="/ulasan"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-sm font-medium rounded-md transition-colors w-fit"
+          className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 min-h-[44px] rounded-md inline-flex gap-2 items-center transition-colors duration-200 w-max"
         >
-          <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          <span>Lihat Halaman Ulasan</span>
-        </a>
+          <MoveUpRight className="h-4 w-4" aria-hidden="true" />
+          <span>
+            Kunjungi<span className="sr-only"> halaman Ulasan</span>
+          </span>
+        </Link>
       </div>
 
       {loadStatus === 'loading' && (
@@ -97,7 +96,7 @@ const ReviewBannerPage: React.FC = () => {
           role="status"
           className="bg-white rounded-lg shadow-sm p-12 flex flex-col items-center justify-center gap-3"
         >
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+          <PuffLoader color="#4B5563" loading size={40} />
           <p className="text-sm text-gray-600">Memuat data banner ulasan...</p>
         </div>
       )}

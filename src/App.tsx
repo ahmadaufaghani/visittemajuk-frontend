@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './contexts/AuthContext';
 import { OverlayProvider } from './contexts/OverlayContext';
@@ -14,6 +14,7 @@ import {
   RouteLoadingFallback,
 } from './components/ErrorBoundary';
 import Home from './pages/Home';
+import { ADMIN_DEFAULT_PATH } from './utils/adminRoutes';
 
 const Destinations = lazy(() => import('./pages/Destinations'));
 const DestinationDetail = lazy(() => import('./pages/DestinationDetail'));
@@ -120,7 +121,7 @@ function App() {
             </ProtectedRoute>
           }>
             <Route element={<AdminRouteErrorBoundary />}>
-              <Route index element={<DestinationList />} />
+              <Route index element={<Navigate to={ADMIN_DEFAULT_PATH} replace />} />
               <Route path="destinations" element={<DestinationList />} />
               <Route path="destinations/add" element={<DestinationForm />} />
               <Route path="destinations/edit/:slug" element={<DestinationForm />} />
