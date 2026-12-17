@@ -2,6 +2,7 @@
 
 const ADMIN_INDEX_PATH = '/admin';
 const ADMIN_FALLBACK_TITLE = 'Admin Panel';
+export const ADMIN_DEFAULT_PATH = '/admin/settings';
 
 export interface AdminRoute {
   /** Absolute path, e.g. `/admin/culinary/additional`. */
@@ -14,6 +15,45 @@ export interface AdminRoute {
   isIndex?: boolean;
   subMenu?: readonly AdminRoute[];
 }
+
+// Single source for the sidebar, its active state, and the topbar title.
+// Index 0 has no submenu because `idOpenedSubMenu === 0` means closed.
+export const ADMIN_ROUTES = [
+  { title: 'Beranda & Footer', path: ADMIN_DEFAULT_PATH, isIndex: true },
+  {
+    title: 'Destinasi',
+    headerTitle: 'Manajemen Destinasi',
+    path: '/admin/destinations',
+  },
+  {
+    title: 'Akomodasi',
+    headerTitle: 'Manajemen Akomodasi',
+    path: '/admin/accommodations',
+  },
+  {
+    title: 'Transportasi',
+    path: '/admin/transportations',
+    subMenu: [{ title: 'Informasi Tambahan', path: '/admin/transportations/information' }],
+  },
+  {
+    title: 'Kuliner',
+    path: '/admin/culinary',
+    subMenu: [{ title: 'Kuliner Khas', path: '/admin/culinary/additional' }],
+  },
+  {
+    title: 'Spot Foto',
+    path: '/admin/photo-spots',
+    subMenu: [{ title: 'Tips Fotografi', path: '/admin/photo-spots/photography-tips' }],
+  },
+  {
+    title: 'Ulasan',
+    headerTitle: 'Manajemen Ulasan',
+    path: '/admin/reviews',
+  },
+  { title: 'Artikel', path: '/admin/articles' },
+] as const satisfies readonly AdminRoute[];
+
+export type AdminMenuPath = (typeof ADMIN_ROUTES)[number]['path'];
 
 function normalizeAdminPath(pathname: string): string {
   return pathname.replace(/\/+$/, '').toLowerCase() || '/';

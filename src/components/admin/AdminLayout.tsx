@@ -8,8 +8,10 @@ import {
   shouldInterceptNavigationClick,
 } from '../../utils/unsavedChanges';
 import {
+  ADMIN_ROUTES,
   isAdminRouteActive,
   openedSubMenuAfterNavigation,
+  type AdminMenuPath,
   type AdminRoute,
 } from '../../utils/adminRoutes';
 import {
@@ -47,49 +49,21 @@ const DESKTOP_MIN_WIDTH_PX = 1280;
 const SIDEBAR_DRAWER_ID = 'admin-sidebar-drawer';
 const DRAWER_FOCUSABLE_SELECTOR = 'a[href], button:not([disabled])';
 
-// Single source for the sidebar, its active state, and the topbar title.
-// Index 0 has no submenu because `idOpenedSubMenu === 0` means closed.
-const menuItems: ReadonlyArray<AdminRoute & { icon: LucideIcon }> = [
-  { title: 'Beranda & Footer', icon: Settings, path: '/admin/settings' },
-  {
-    title: 'Destinasi',
-    headerTitle: 'Manajemen Destinasi',
-    icon: MapPin,
-    path: '/admin/destinations',
-    isIndex: true,
-  },
-  {
-    title: 'Akomodasi',
-    headerTitle: 'Manajemen Akomodasi',
-    icon: Bed,
-    path: '/admin/accommodations',
-  },
-  {
-    title: 'Transportasi',
-    icon: Bus,
-    path: '/admin/transportations',
-    subMenu: [{ title: 'Informasi Tambahan', path: '/admin/transportations/information' }],
-  },
-  {
-    title: 'Kuliner',
-    icon: Utensils,
-    path: '/admin/culinary',
-    subMenu: [{ title: 'Kuliner Khas', path: '/admin/culinary/additional' }],
-  },
-  {
-    title: 'Spot Foto',
-    icon: Camera,
-    path: '/admin/photo-spots',
-    subMenu: [{ title: 'Tips Fotografi', path: '/admin/photo-spots/photography-tips' }],
-  },
-  {
-    title: 'Ulasan',
-    headerTitle: 'Banner Ulasan',
-    icon: MessageSquare,
-    path: '/admin/reviews',
-  },
-  { title: 'Artikel', icon: Paperclip, path: '/admin/articles' },
-];
+const menuIcons: Record<AdminMenuPath, LucideIcon> = {
+  '/admin/settings': Settings,
+  '/admin/destinations': MapPin,
+  '/admin/accommodations': Bed,
+  '/admin/transportations': Bus,
+  '/admin/culinary': Utensils,
+  '/admin/photo-spots': Camera,
+  '/admin/reviews': MessageSquare,
+  '/admin/articles': Paperclip,
+};
+
+const menuItems: ReadonlyArray<AdminRoute & { icon: LucideIcon }> = ADMIN_ROUTES.map((route) => ({
+  ...route,
+  icon: menuIcons[route.path],
+}));
 
 const AdminLayout: React.FC = () => {
   const { user, logout } = useAuth();

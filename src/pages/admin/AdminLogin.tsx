@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/authContextValue';
-import { MapPin, Lock, User, AlertCircle } from 'lucide-react';
+import { MapPin, Lock, User, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { ApiError } from '../../lib/api';
 import { parseRetryAfter } from '../../utils/retryAfter';
+import { ADMIN_DEFAULT_PATH } from '../../utils/adminRoutes';
 
 const AdminLogin: React.FC = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Absolute end of the 429 countdown, so delayed timers never fall behind real time.
@@ -47,7 +49,7 @@ const AdminLogin: React.FC = () => {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/admin/destinations" replace />;
+    return <Navigate to={ADMIN_DEFAULT_PATH} replace />;
   }
 
   const isCountingDown = retryDeadline !== null;
@@ -130,9 +132,10 @@ const AdminLogin: React.FC = () => {
                   onChange={(e) => setUsername(e.target.value)}
                   className="w-full px-4 py-3 pl-10 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
                   placeholder="Masukkan username"
+                  autoComplete="username"
                   required
                 />
-                <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+                <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" aria-hidden="true" />
               </div>
             </div>
 
@@ -143,19 +146,34 @@ const AdminLogin: React.FC = () => {
               <div className="relative">
                 <input
                   id="password"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-3 pl-10 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+                  className="w-full py-3 pl-10 pr-12 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
                   placeholder="Masukkan password"
+                  autoComplete="current-password"
                   required
                 />
-                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label="Tampilkan password"
+                  aria-pressed={showPassword}
+                  aria-controls="password"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 h-11 w-11 inline-flex items-center justify-center rounded-md text-gray-500 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-5 w-5" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-5 w-5" aria-hidden="true" />
+                  )}
+                </button>
               </div>
             </div>
 
-              <button
-                type="submit"
+            <button
+              type="submit"
               disabled={isSubmitting || isCountingDown}
               className="w-full bg-primary hover:bg-primary-dark text-white font-medium py-3 px-4 rounded-md transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
             >
