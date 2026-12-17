@@ -14,6 +14,7 @@ const MOBILE_NAV_LINKS = [
   { to: '/kuliner', label: 'Kuliner' },
   { to: '/foto', label: 'Spot Foto' },
   { to: '/ulasan', label: 'Ulasan' },
+  { to: '/artikel', label: 'Artikel' },
 ] as const;
 
 const DESKTOP_NAV_LINKS = [

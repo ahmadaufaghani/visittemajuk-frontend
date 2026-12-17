@@ -27,7 +27,7 @@ const emptyTransportationListMeta: TransportationListMeta = {
   }
 };
 
-function reviewListPath(path: string, params: TransportationListParams = {}): string {
+function transportationListPath(path: string, params: TransportationListParams = {}): string {
   const query = new URLSearchParams();
   const search = params.search?.trim();
   const difficulty = params.difficulty;
@@ -56,7 +56,7 @@ function reviewListPath(path: string, params: TransportationListParams = {}): st
 export async function getTransportations(
   params: TransportationListParams = {}
 ): Promise<TransportationListResult> {
-    const response = await apiRequest<Transportation[], TransportationListMeta>(reviewListPath('/transportations', params)
+    const response = await apiRequest<Transportation[], TransportationListMeta>(transportationListPath('/transportations', params)
     );
 
     return {
