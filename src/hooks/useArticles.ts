@@ -72,7 +72,7 @@ export function useArticles(options: UseArticlesOptions = {}) {
       setMeta(result.meta);
     } catch {
       if (activeRequestId === requestId.current) {
-        setError('Data kuliner belum dapat dimuat.');
+        setError('Data artikel belum dapat dimuat.');
       }
     } finally {
       if (activeRequestId === requestId.current) {

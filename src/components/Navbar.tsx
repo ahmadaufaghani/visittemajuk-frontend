@@ -14,11 +14,11 @@ const MOBILE_NAV_LINKS = [
   { to: '/kuliner', label: 'Kuliner' },
   { to: '/foto', label: 'Spot Foto' },
   { to: '/ulasan', label: 'Ulasan' },
+  { to: '/artikel', label: 'Artikel' },
 ] as const;
 
 const DESKTOP_NAV_LINKS = [
   ...MOBILE_NAV_LINKS,
-  { to: '/artikel', label: 'Artikel' },
 ] as const;
 
 const Navbar: React.FC = () => {
@@ -111,7 +111,7 @@ const Navbar: React.FC = () => {
           </div>
 
           {/* Desktop Menu */}
-          <div className="hidden md:flex space-x-8">
+          <div className="hidden lg:flex space-x-8">
             {DESKTOP_NAV_LINKS.map(({ to, label }) => {
               const active = isActive(to);
               return (
@@ -132,7 +132,7 @@ const Navbar: React.FC = () => {
           </div>
 
           {/* Mobile menu button */}
-          <div className="md:hidden flex items-center">
+          <div className="lg:hidden flex items-center">
             <button
               ref={menuButtonRef}
               type="button"
@@ -152,7 +152,7 @@ const Navbar: React.FC = () => {
         </div>
 
         {/* Mobile Menu */}
-        <div id={MOBILE_MENU_ID} className="md:hidden" hidden={!isOpen}>
+        <div id={MOBILE_MENU_ID} className="lg:hidden" hidden={!isOpen}>
           {isOpen && (
             <div className="px-2 pt-2 pb-3 space-y-1 bg-white rounded-md shadow-lg mt-2">
               {MOBILE_NAV_LINKS.map(({ to, label }) => {

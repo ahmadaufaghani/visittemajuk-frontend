@@ -379,7 +379,7 @@ const ArticleList: React.FC = () => {
             <div className="relative">
               <input
                 type="text"
-                placeholder="Cari tempat kuliner..."
+                placeholder="Cari artikel..."
                 className="w-full px-4 py-2 pl-10 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -547,7 +547,7 @@ const ArticleList: React.FC = () => {
         {!isLoadingArticle && !error && pagination.total > 0 && (
           <div className="border-t py-4 px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-sm text-gray-600">
-              Menampilkan {pagination.from ?? 0}-{pagination.to ?? 0} dari {pagination.total} kuliner
+              Menampilkan {pagination.from ?? 0}-{pagination.to ?? 0} dari {pagination.total} artikel
             </p>
 
             {pagination.last_page > 1 && (
@@ -585,7 +585,7 @@ const ArticleList: React.FC = () => {
               size={40}
               className="mb-6"
             />
-            <p className="text-gray-500">Memuat data kuliner...</p>
+            <p className="text-gray-500">Memuat data artikel...</p>
           </div>
           :
           <></>
@@ -593,7 +593,7 @@ const ArticleList: React.FC = () => {
 
         {!isLoadingArticle && articles.length === 0 && (
           <div className="text-center py-8">
-            <p className="text-gray-500">Tidak ada tempat kuliner yang ditemukan.</p>
+            <p className="text-gray-500">Tidak ada artikel yang ditemukan.</p>
           </div>
         )}
 
