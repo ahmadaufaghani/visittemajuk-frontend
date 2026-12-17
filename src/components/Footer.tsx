@@ -5,6 +5,7 @@ import { useFooterSocials } from '../hooks/useFooterSocials';
 import { useSiteSettings } from '../hooks/useSiteSettings';
 import { toSafeHttpUrl } from '../utils/safeHttpUrl';
 import { toMailtoHref, toTelHref } from '../utils/contactLinks';
+import { PARTNER_LOGOS } from '../data/partnerLogos';
 
 const FALLBACK_TAGLINE = 'Jelajahi keindahan alam Temajuk, destinasi wisata eksotis di ujung barat laut Kalimantan.';
 const FALLBACK_BRAND_TEXT = 'Visit Temajuk';
@@ -53,8 +54,8 @@ const Footer: React.FC = () => {
   return (
     <footer className="bg-primary text-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-3">
             <div className="flex items-center mb-4">
               <MapPin className="h-6 w-6 shrink-0 text-accent" />
               <span className="ml-2 text-xl font-bold text-white font-heading">
@@ -84,7 +85,7 @@ const Footer: React.FC = () => {
             )}
           </div>
 
-          <div>
+          <div className="lg:col-span-2">
             <h3 className="text-lg font-semibold mb-4 text-white">Tautan Cepat</h3>
             <ul className="space-y-2">
               {QuickLinks.map((link) => (
@@ -100,7 +101,7 @@ const Footer: React.FC = () => {
             </ul>
           </div>
 
-          <div>
+          <div className="lg:col-span-3">
             <h3 className="text-lg font-semibold mb-4 text-white">Kontak Kami</h3>
             <div className="space-y-3">
               <div className="flex items-start">
@@ -125,15 +126,37 @@ const Footer: React.FC = () => {
                 {emailHref ? (
                   <a
                     href={emailHref}
-                    className="text-green-50 hover:text-white hover:underline transition-colors duration-200"
+                    className="min-w-0 break-all text-green-50 hover:text-white hover:underline transition-colors duration-200"
                   >
                     {email}
                   </a>
                 ) : (
-                  <p className="text-green-50">{email}</p>
+                  <p className="min-w-0 break-all text-green-50">{email}</p>
                 )}
               </div>
             </div>
+          </div>
+
+          <div className="lg:col-span-4">
+            <h3 className="text-lg font-semibold mb-4 text-white">ICCS Collaborated Program</h3>
+            <ul className="flex flex-wrap items-center gap-2.5">
+              {PARTNER_LOGOS.map((logo) => (
+                <li
+                  key={logo.id}
+                  className="inline-flex items-center justify-center rounded-lg bg-white/95 px-2.5 py-1.5 shadow-sm"
+                >
+                  <img
+                    src={logo.src}
+                    alt={logo.alt}
+                    width={logo.width}
+                    height={logo.height}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-8 sm:h-9 w-auto max-w-[144px] object-contain"
+                  />
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
 
